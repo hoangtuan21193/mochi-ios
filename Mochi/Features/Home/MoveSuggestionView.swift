@@ -25,7 +25,7 @@ struct MoveSuggestionView: View {
     /// said the way a person would: "the 10th and 11th are a weekend and the
     /// 12th is a holiday".
     private var whyThatDay: String? {
-        let cal = Calendar.current
+        let cal = Calendar.book
         // Past the last business day: listing the weekend still ahead of a
         // deadline that is today would say nothing true.
         if suggestion.isLate, let last = suggestion.lastBusinessDay {
@@ -56,7 +56,7 @@ struct MoveSuggestionView: View {
 
     private func ordinal(_ d: Date) -> String {
         let f = NumberFormatter(); f.numberStyle = .ordinal
-        return f.string(from: NSNumber(value: Calendar.current.component(.day, from: d))) ?? ""
+        return f.string(from: NSNumber(value: Calendar.book.component(.day, from: d))) ?? ""
     }
 
     /// "SMBC bank · Tuấn": an account with the person it belongs to.
@@ -70,23 +70,25 @@ struct MoveSuggestionView: View {
 
     var body: some View {
         let s = suggestion
-        let fromNow = store.balance(ofAccount: s.from) ?? 0
-        let toNow = store.balance(ofAccount: s.to) ?? 0
+        let b = store.balancesAfterMove(from: s.from, to: s.to, amount: amount)
         ScrollView {
-            VStack(alignment: .leading, spacing: Organic.Space.l) {
+            // Wide screens: the two balances and the move on the left, why
+            // that amount and the buttons on the right (decision #41).
+            AdaptiveColumns {
                 Text("From \(whose(s.from)) to \(whose(s.to)), by \(short(s.deadline))")
                     .font(Organic.value).foregroundStyle(Organic.n600)
                 Card(padding: .list) {
-                    side(label: "From", name: s.from, before: fromNow, after: fromNow - amount)
+                    side(label: "From", name: s.from, before: b.fromNow, after: b.fromAfter)
                     Hairline()
-                    side(label: "To", name: s.to, before: toNow, after: toNow + amount)
+                    side(label: "To", name: s.to, before: b.toNow, after: b.toAfter)
                 }
                 Card {
                     HStack(alignment: .bottom, spacing: Organic.Space.m) {
                         VStack(alignment: .leading, spacing: 4) {
                             FieldLabel("Amount")
-                            MoneyField("Amount", value: $amount)
+                            MoneyField("0", value: $amount)
                         }
+                        .floatingLabelHidden()
                         .frame(maxWidth: .infinity)
                         VStack(alignment: .leading, spacing: 4) {
                             FieldLabel("Moved on")
@@ -101,6 +103,7 @@ struct MoveSuggestionView: View {
                     HelpText("Mochi does not move money. Do it in your bank’s app, then save it here so both balances follow.")
                         .padding(.top, Organic.Space.s)
                 }
+            } trailing: {
                 InnerBlock {
                     Text("Why \(store.format(s.amount))").font(Organic.valueStrong)
                     Text("\(s.debitLabel) takes \(store.format(s.debitAmount)) from \(s.to) on \(short(s.debitDate)), and nothing comes into \(s.to) before then. \(s.to) has \(store.format(s.balanceNow)); \(store.format(s.amount)) is the gap rounded up to the next thousand, leaving \(store.format(s.leftAfter)) after the card.")
@@ -109,20 +112,22 @@ struct MoveSuggestionView: View {
                         Text(verbatim: why).font(Organic.caption).foregroundStyle(Organic.n600)
                     }
                 }
-                Text("A move between your own accounts: not spending, and net worth stays \(store.format(store.netWorth.total)). \(s.from) goes to \(store.format(fromNow - amount)), \(s.to) to \(store.format(toNow + amount)).")
+                Text("A move between your own accounts: not spending, and net worth stays \(store.format(store.netWorth.total)).")
                     .font(Organic.meta).foregroundStyle(Organic.n600)
                 PrimaryButton(title: "Save the move") {
                     store.transfer(from: s.from, to: s.to, amount: amount, fee: 0, on: date)
                     dismiss()
                 }
                 .disabled(amount <= 0)
-                SecondaryButton(title: reminded ? "Reminder set for \(short(s.deadline))" : "Remind me on \(short(s.deadline))", style: .outlined) {
-                    Task { reminded = await Notifier.schedule(for: store) }
+                // Only while a reminder can still come: 09:00 on the last day.
+                if Notifier.reminderTime(for: s) != nil {
+                    SecondaryButton(title: reminded ? "Reminder set for \(short(s.deadline))" : "Remind me on \(short(s.deadline))", style: .outlined) {
+                        Task { reminded = await Notifier.remind(move: s, store: store) }
+                    }
+                    .disabled(reminded)
                 }
-                .disabled(reminded)
             }
             .padding(.horizontal, Organic.Space.gutter).padding(.bottom, Organic.Space.gutter)
-            .readableWidth()
         }
         .background(Organic.bg)
         .navigationTitle(Text(verbatim: String(localized: "Move \(store.format(amount))")))

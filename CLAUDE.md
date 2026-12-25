@@ -1,39 +1,48 @@
 # Mochi — working rules for Claude
 
-Personal finance for someone in Japan who buys things and sells them on —
-cameras, phones, a jacket bought to try — and the household around it: what is
-owned, what it will sell for, what the cards and instalment plans still owe,
-and whether cash covers the next bill. Nothing on screen names a category of
-goods: the book holds items, and the user's own categories say what they are.
+Selling, managed: for a person or a small shop in Japan who buys things and
+sells them on — Mercari, Yahoo!フリマ, Rakuma, Amazon, eBay: did this month make
+money, what is still in stock, what it cost and whose card paid, and whether
+cash covers the next card debit (decision #56, docs/design/seller-pivot.md; it
+was a personal finance app until 2026-12-25). Nothing on screen names a category
+of goods: the book holds items, and the user's own categories say what they are.
+On screen a thing to sell is in **Stock**, a thing kept to use is **Mine**; the
+code's older word is belonging.
 SwiftUI, iOS 17+ (Foundation Models only on iOS 26), an app target, a widget
 extension and a share extension, no packages. Light and dark. iPhone and iPad: at regular width (an
-iPad, a foldable's inner screen) every screen has at least two columns, upright
-or sideways (decision #41): dashboards split with `AdaptiveColumns`, lists open
-the row beside them with `ListDetail` (Transactions, Belongings, Settings), and
-forms with a picture are two columns in a page-size sheet; the tabs
-move to a bar along the top on iPad, a sidebar one tap away (iOS 18+). Split by size class, never by device —
+iPad, a foldable's inner screen sideways) a screen has two columns where its
+measured width allows them (decision #41, amended 2026-12-25): dashboards split
+with `AdaptiveColumns` from `Organic.twoColumnsFrom` (680 pt of content), lists open
+the row beside them with `ListDetail` (Transactions, Stock, Settings) once the
+screen measures `Organic.listDetailFrom` (720 pt). Below that — a foldable's inner
+screen upright — one column, and a row pushes its page, one selection for both; and
+forms with a picture are two columns in a page-size sheet (the Buy form
+and Import take the whole screen there, `formCover`); the tabs
+move to a bar along the top on iPad, a sidebar one tap away (iOS 18+). Split by size class and measured width, never by device model —
 docs/design/adaptive-layout.md.
 
 ## Layout
 
 ```
 Mochi/
-  App/MochiApp.swift · Router.swift   entry, RootTabView (Home · Transactions · Wallet · Belongings · Plan)
+  App/MochiApp.swift · Router.swift   entry, RootTabView (Home · Stock · Money · Reports), `Router.add`
   Models/                     Codable domain, one file per family
     Money.swift               Owner, Wallet, PointWallet, CreditCard, SalesChannel
-    Item.swift                Item (a belonging), SaleRecord, Category, AttributeSpec
+    Item.swift                Item (one purchase, one row), SaleRecord, Category, AttributeSpec
     Transaction.swift         Transaction, TransactionKind, SpendingCategory, ValuePoint
-    Planning.swift            Goal, BudgetLine, Rule, Investment, Household, NotificationPrefs
+    Planning.swift            Rule, Household, NotificationPrefs (+ Goal, BudgetLine, Investment: stored, never read)
     Installment.swift         Installment + InstallmentSchedule
-    Loan.swift · Recurring.swift (+ CashSnapshot) · Ledger.swift (LedgerEntry, ImportBatch)
+    Loan.swift (stored, never read) · Recurring.swift (+ CashSnapshot) · Ledger.swift (LedgerEntry, ImportBatch)
     Preferences.swift         Currency, AppLanguage
     AppData.swift             the persisted document + .empty (schemaVersion 2)
     SharedEntry.swift         what Share › Mochi saves, the snapshot it reads, the App Group inbox
     BookTransfer.swift        a book's six parts: export, replace or merge on import
   Engine/
     Finance.swift             pure functions over AppData + Date — every figure on screen
-    Finance+Ledger.swift      balances from transactions, schedule posting, spending,
-                              budget, goals, belongings' real cost, rules and places
+    Finance+Business.swift    net profit, business or personal, sale stages, stock, Home's to-dos
+    Finance+SaleForm.swift · +TradeSheet · +Reports · +Notices   the sums behind Sell, the item page, Reports, notices
+    Finance+Ledger.swift      balances from transactions, schedule posting, spending, rules and places
+    OrderParser.swift · OrderFill.swift   a screenshot of a marketplace order → Buy or Sell form
     ReceiptParser.swift       Japanese receipt text → total, date, shop, T-number, card, lines
     StatementParser.swift     PayPay / card / bank CSV → rows, matched against the book
     CardEmailParser.swift     a card's カード利用のお知らせ email → spend, issuer → card
@@ -41,28 +50,31 @@ Mochi/
     ListingReader.swift       a shop's item page (Mercari) → name, price, shop, picture
   Store/
     Store.swift               @Observable, `Store.shared`; views read figures from here
-    Store+Ledger.swift        transactions, posting, belongings, splits, plan, receipts on disk
+    Store+Selling.swift       sell, order steps, return, refund, undo, lots, business marks
+    Store+Forms.swift · +Stock · +Reports · +SellerSettings   what those screens ask for
+    Store+Ledger.swift        transactions, posting, purchases, receipts on disk
     Store+Capture.swift       a read receipt → a transaction filled from the book's memory
     Store+Import.swift        item sheet parsing, preview, commit, undo
     ReceiptReader.swift       Vision OCR (ja/en) + Foundation Models on iOS 26, on the phone
     NearbyPlace.swift         one location reading, matched to places already saved
     Store+Widget.swift · CloudSync.swift · Store+Cloud.swift
     Store+Share.swift         share.json for the share sheet; books what it left in the inbox
-    SampleData.swift          demo book (Settings → Load sample data; `-demo 1` at launch)
+    SampleData.swift          demo book (Settings → Load a sample book; `-demo 1` at launch)
   DesignSystem/               Tokens (light + dark), Containers, Buttons, Selection, Fields,
                               DataDisplay, Layout — see design.md
   Features/                   one folder per screen; a screen file plus its sheets
-    Home/ · Transactions/ (list, Spending, editor) · Capture/ (scan, review, quick add)
-    Inventory/ (Belongings) · Plan/ (Budget, Goals, Subscriptions) · NetWorth/
-    Accounts/ (the Wallet tab: net worth, wallets, cards, plans, Every month) · People/ · Import/
-    Settings/ (hub, rules, notifications, your data, investments, warranties) · Assistant/
+    Home/ · Add/ (the + button and its menu) · Sell/ · Reports/ (Profit, Expenses, Sort spends)
+    Inventory/ (Stock, item page, Buy form, return and refund, Buy advice)
+    Accounts/ (the Money tab: accounts, cards and plans, fixed costs) · NetWorth/
+    Transactions/ (list, editor) · Capture/ (scan, review, quick add, Read a screenshot) · Import/
+    Settings/ (hub, automatic capture, places you sell, orders and costs, rules, notifications, your data, warranties) · Assistant/
   Intents/MochiIntents.swift  Siri, Shortcuts, Apple Pay spend (Ask me), card email, Buy advice
   Localizable.xcstrings       String Catalog (en source; vi, ja declared)
 MochiShare/                   share extension: Share › Mochi from Mercari or any shop page
                               (docs/design/share-from-shops.md). Compiles DesignSystem/,
                               Preferences, SharedEntry, ListingReader and the String Catalog
                               from Mochi/ by membership exception; never opens the book
-MochiWidgets/                 widget extension: You have, Cards to pay, Scan, Buy advice,
+MochiWidgets/                 widget extension: Profit this month, You have, Cards to pay, Scan, Buy advice,
                               scan control; reads widget.json from the App Group
 MochiTests/                   Swift Testing: Finance, Ledger, ReceiptParser, StatementParser, import
 Resources/                    Info.plist, MochiWidgets-Info.plist, entitlements (App Group, iCloud)
@@ -78,28 +90,25 @@ were tried and removed, and it says which. A change sized L in
 `docs/sdlc.md` (a new formula, a stored field, a screen, a rule here) gets a
 design doc in `docs/design/` from `docs/templates/design-doc.md` first.
 
-A figure lives on exactly one screen. **Home is forward**: "You have" at its
-head (`Finance.holdings`: the sources picked in Settings › What Home counts —
-by default bank and cash, marketplace balances, gold, crypto — nothing owed
-taken off), then the cards due this round with what is left once they are
-paid (`Finance.leftAfterCards`), this pay period's budget, and tiles that open Spending,
-Belongings and Net worth. **Transactions** is every account in one list a
-month at a time, and one tab over, **Spending**: where a month, pay period or year went, by
-category, shop or place, drawn as a ring, columns or the income's flow
-(`Finance.spendingSummary`, `incomeFlow`; docs/design/spending.md),
-belongings bought shown beside the total and never in it.
-**Wallet** is what you have and owe: net worth at its head with its line drawn small (`NetWorthLine`; the full chart and the range a tap in, "Over time"), then three tabs, each with its figure — Accounts (cash and points; `Finance.accountNotes` says what each account is for, when it runs short and by when to move or withdraw), Cards and plans (`cardLines`; Every month is a row into Plan › Recurring), Invested (investments and money lent); nothing about money lives in Settings. Scanning is not a tab: it opens from Home, a small button on Transactions, the widgets, Control Center, the Action button and Siri. **Belongings** is the browser: `Finance.items(_:status:period:sort:search:)`
-is the one place that list is filtered and ordered; the Sold filter carries
-what Stats used to say about selling in a period. Its "Profit this month"
-tile (Home has the same one) opens **Profit**: the year's result with points,
-a column a month (`Finance.profitByMonth`), the months that sold, and the
-trades that made and lost the most (`extremeTrades`; decision #38). **Plan** is Budget (payday
-to payday), Goals and Recurring — every fixed item (salary, rent, bills,
-subscriptions) a month at a time, as a list or a calendar, filtered by kind
-(`Finance.recurringDue`, Monarch's way); subscriptions are the cancellable ones. **Net worth** (from Home) draws the
-monthly snapshots. `Finance.transactions(_:in:filter:search:)` is the one
-place a transaction list is filtered. `Finance.matches(_:search:)` anchors on
-the numbers typed and forgives half the letters, so "200mmf2.8" finds "200 f2.8".
+**Four tabs and a +** (decision #57). **Home**: this month's profit and the lines
+that add up to it, To do (`Finance.sellerToDo`), the cards due with what is left
+once they are paid (`Finance.leftAfterCards`), money you have (`Finance.holdings`:
+accounts and marketplace balances, nothing owed taken off), stock.
+**Stock**: In stock (not listed, listed, over 90 days) · Sold · Mine;
+`Finance.items(_:status:period:sort:search:)` and `Finance.stock` are where that
+list is filtered and ordered. There is no Orders tab: a sold order is a sold item.
+**Money**: Accounts (`accountNotes` says what each is for and when it runs short;
+an account opens `WalletDetailView`, decision #52; Net worth is a row at the foot)
+· Transactions (every account, a month at a time; `Finance.transactions` and
+`Finance.matches` filter it) · Cards and plans · Fixed costs (To confirm first,
+then every fixed item as a list or a calendar, decisions #25, #53).
+**Reports**: Profit (month or year, twelve columns, by channel, best and worst
+trades) · Expenses (Business · Personal · All: `Finance.spendingSummary`).
+**The +** floats over the four tab roots: Buy, Sell, Add an expense, Scan a
+receipt. `router.add = .buy` or `.sell(item.id)` opens a form at the root; a
+screen already inside a sheet presents `SellView(itemID:)` itself.
+`Finance.matches(_:search:)` anchors on the numbers typed and forgives half the
+letters, so "200mmf2.8" finds "200 f2.8".
 
 Shape: Models (plain structs) → Finance (pure) → Store (`@Observable`, the
 one instance) → Views. No view models: a view reads `store.x` and calls
@@ -170,6 +179,25 @@ for files; moving one is a `git mv`.
 
 ## Domain facts that shape the code
 
+- **One purchase, one row; never merge rows** (#59). `Item.quantity` (nil = 1) is
+  for several bought at once. Selling k of n splits the row in proportion; the
+  parts share `lotID` and one purchase transaction pays for them all. Cost is
+  `Finance.cost` (`buyPrice + purchaseCosts`), never `buyPrice` alone.
+- **Net profit is `Finance.businessResult`** (#61): sales − goods − fees − postage −
+  business expenses. A spend is business, personal or not said
+  (`Finance.isBusiness`: its own mark, its fixed cost's, its category's); not said
+  stays out and is counted on screen. Buying stock is not an expense until it
+  sells. Points stand beside it, never in it. Home, Reports, the widget and Siri
+  all read this one function.
+- **Quick by default, followed by choice** (#60). `AppData.tracksOrders` off: Sold
+  books the money at once. On: To ship → Shipped → Waiting for money → Done, and
+  the money is booked the day it is paid; until then `Finance.awaitingPayout` (in
+  net worth, not in cash). Profit counts on the day it sold either way.
+- **A return is not an undo** (#62): the sale moves to `Item.pastSales`, the refund
+  is a negative income on its day. Undo is for a sale recorded by mistake.
+- **What left on 2026-12-25 stays in the file** (#56): budgets, goals, investments,
+  loans and splits are decoded and written back, and no figure reads them (a
+  split bill still counts only `myShare`). Do not bring them back or drop a key.
 - A `Wallet` is real cash (bank, marketplace balance, notes). A `PointWallet`
   is never cash. `Store.cash` sums wallets only.
 - **The book keeps transactions (schema 2).** `AppData.ledgerStart` is the day
@@ -183,19 +211,20 @@ for files; moving one is a `git mv`.
   account, not spending), `adjustment`.
   **Schedules never book themselves** (decision #40): salary and bills from
   the Every month list, each card's statement (a move on its due day when
-  `CreditCard.payFrom` is set), each plan debit (`Installment.payFrom`), each
-  regular investment are a plan. `Finance.duePostings` only offers what has
-  come due and is not in the book (62 days back at most); Plan › Recurring ›
-  To confirm books one on a tap (`Store.confirmSchedule`), and a schedule
-  books once a day. Forecasts still count what is coming.
+  `CreditCard.payFrom` is set), each plan debit (`Installment.payFrom`) are a plan. `Finance.duePostings` only offers what has
+  come due and is not in the book (62 days back at most); Money › Fixed costs ›
+  To confirm books one on a tap (`Store.confirmSchedule`), and an occurrence
+  books once: a booked one counts within `Finance.scheduleSlackDays` (7) of
+  the business day it was due, so correcting its date does not offer it again,
+  and the Every month list judges each month by that business day, not by the
+  calendar month the money left in. Forecasts still count what is coming.
   **A belonging bought since `ledgerStart` books an asset transaction** on the
   account it was paid from (`Store.bookPurchase`); an item from before it is
   counted the old way and has none. `Store.makeBelonging` turns a spend into one.
 - **Four numbers, never one.** `Finance.cashNow` (wallet balances from their
   transactions); `safeToSpend` (spendable cash + confirmed incoming before the
   horizon, a marketplace withdrawal that can land in time included − cards,
-  plans and cash-paid bills due before it − `safetyBuffer` − what the goals set
-  aside; the default horizon `.cards` runs to the last of the cards' nearest
+  plans and cash-paid bills due before it − `safetyBuffer`; the default horizon `.cards` runs to the last of the cards' nearest
   debits; "until payday" leaves that day's salary out) was the Home headline
   and is on no screen since decision #36 — the engine and its tests stay,
   and Coming up and the moves still walk from its cash;
@@ -203,25 +232,25 @@ for files; moving one is a `git mv`.
   estimate − instalment fees; plus actual Δcash / Δnet worth from monthly
   `CashSnapshot`s) says richer or poorer and is on no screen at present —
   see the Home note below; `netWorth` (cash + stock at resale +
-  yen receivables + points that buy anything − card statements − unbilled card
-  charges − instalment principal − yen loans owed + investments typed from the
-  broker) is
-  long-term and has its own screen from a Home tile. Đồng
-  loans stay out of all four. `Store.realCash` and `saleContribution` are gone.
-- **Home answers one question in words and no question with a chart**
-  (charts live on Spending — a month's shares and six months side by side —
-  and on Net worth, the one wealth line; a cash-balance chart stays gone).
+  things kept to use at their worth (`keptAtWorth`, decision #43) +
+  sales not paid out yet + points that buy anything − card statements −
+  unbilled card charges − instalment principal) is
+  long-term and has its own screen, a row at the foot of Money › Accounts.
+  `Store.realCash` and `saleContribution` are gone.
+- **Home says figures in words, no chart** (charts live in Reports and on Net
+  worth, the one wealth line; a cash-balance chart stays gone).
   "Can I pay?" is `paymentsDue` — the forecast as one row a day with the
   running balance — and `shortfall` names how much more has to be found and by
-  when (worst day's amount, first day's date). The card leads with that
+  when (worst day's amount, first day's date), measured from the safety
+  reserve (`AppData.safetyBuffer`, decision #45); one account is still
+  measured from zero. Ask Mochi and Siri say the same warning
+  (`Store.cardRoundLine`). The card leads with that
   verdict, then the rows.
   "Richer or poorer?" was a card here and is not any more: until a second
   `CashSnapshot` exists the only figure is a projection, and a projection
   printed as this month's result is read as fact. The month-on-month move is
   the Net worth chart's, drawn from the snapshots, where one reading is visibly
   one point. `monthlyCashFlow` and its tests stay for whatever shows it next.
-  **Belongings on Home is nothing**: what is owned, what it would bring
-  (`liquidation`) and what it really costs a month sit on the Belongings tab.
   A cash-balance *chart* was tried twice and removed twice: it answers "will I
   run short" only if the reader does the subtraction, and it looks like a
   wealth line while moving for reasons that are not wealth — paying a card
@@ -273,17 +302,36 @@ for files; moving one is a `git mv`.
   marketplace's withdrawal fee, plus the points the shop pays back, still makes
   `targetProfit` (nil = ¥10,000, points included). A shop's points rate is
   learned from what was bought there; sold prices are looked up in Safari
-  through a channel's `searchURL` and never read. The Belongings card, the
-  widget and the shortcut open it (Home's third button adds a belonging instead); "Bought it" carries
+  through a channel's `searchURL` and never read. The Stock menu, the
+  widget and the shortcut open it; "Bought it" carries
   every field into a new item.
   Typing the name offers names from the book first (`Finance.SoldIndex`: sold
   ones with their last sale, then things still owned with what was paid), and
   only when the book has nothing, full product names from the on-device model
   (`ProductNamer`, iOS 26) — names only, never a price.
-- **Automations come in as To review spends.** "Add an Apple Pay spend" (the
-  Shortcuts Wallet automation; the type is still `LogApplePayIntent` so old
-  automations run) asks for the category when Ask me is on — Save books it,
-  Later leaves it in To review. "Read a card email" (`CardEmailParser`) reads a
+- **Automations book on their own; only a question waits in To review**
+  (decision #42). "Add an Apple Pay spend" (the Shortcuts Wallet automation,
+  Run Immediately; the type is still `LogApplePayIntent` so old automations
+  run) is set up with Amount, Merchant and Card bound from Shortcut Input;
+  the whole Shortcut Input as "Wallet transaction" is a fallback read for
+  what they leave out (`CardEmailParser.walletInput`) — as text it can be
+  only the transaction's name, so it is never the only source of the
+  amount. A plain-figure Amount wins over the text (`isPlainAmount`). iOS 27
+  hides the transaction's fields when the shortcut's Receive block takes 19
+  types. The text is kept in the note of a tap left in To review. It has
+  every parameter optional — Shortcuts stops to ask for a required
+  one, and issuers leave Merchant or even Amount empty — and Ask me off by
+  default. `Finance.tapGuess` fills the category from a rule, then the last
+  spend at that shop the user settled, and the account from the last settled
+  tap with the same Wallet card name (`Transaction.walletCard`), before
+  matching the name; `tapIsSettled` saves it done when amount, account and
+  category are known and no rule asks. A missing amount books ¥0 to To
+  review. In To review a row with nothing missing is swiped right, "Looks
+  right", to take the guess as it is (`Finance.canSettleAsIs`, decision #48).
+  A Wallet name that fits two accounts books on neither
+  (`Finance.account(forWalletCard:)`), and only the card email's copy of a tap
+  is the same spend — two equal taps in a day are two (`sameSpend(besides:)`). With Ask me on it asks for the category — Save books it, Later
+  leaves it in To review. "Read a card email" (`CardEmailParser`) reads a
   カード利用のお知らせ on the phone; the card is matched by issuer and left
   empty when two cards could be it, and a spend Apple Pay already booked on the
   same day, card and amount is not booked twice.
@@ -308,20 +356,24 @@ for files; moving one is a `git mv`.
   book in a shared zone) is built but off until `MochiCloudSyncEnabled` is set
   and the build is signed with `Mochi-iCloud.entitlements` (a paid team; a personal
   team cannot sign iCloud) — docs/setup-xcode.md. `Store.save` first copies the file on disk
-  to `backups/mochi-YYYY-MM-DD.json` if today has none, keeps 30, and skips
+  to `backups/mochi-YYYY-MM-DD.json` if today has none, keeps 30 (timed copies
+  from an import, restore or Erase are kept apart, 10 of them), and skips
   the write when nothing changed. **A book moves as a `.mochi` file, in six
   parts** (`BookGroup`: belongings, money, transactions, plan, history,
   settings; decision #37): Export book picks the parts, and a `.mochi` opened
   from the share sheet, AirDrop or Files — or Settings › Import, which also
   takes an old `.json` — lands on Import book, which shows "Book N · file M"
-  per part, starts with only the parts that differ switched on, asks Replace
+  per part, starts with only the parts that differ switched on (under Replace
+  a part the file has none of starts off, "The file has none"), asks Replace
   or Merge (by id, the file's copy wins; Settings always replaced), says the
   outcome before the button and confirms in an alert. `BookTransfer` is the
   pure part; `Store.importBook` keeps a timed copy before writing. A link to
   an item that did not come along is dropped, as deleting the item does.
   "Earlier copies" → `replaceBook(with:)` still replaces the whole book. `load`
-  failure copies the unreadable file to `mochi.unreadable.json` before any
-  save can touch it. `autoBackup` / `lastBackup` are dead fields kept for decoding.
+  failure copies the unreadable file to `mochi.unreadable-<stamp>.json` (once: a
+  rescue holding the same bytes is reused) and then nothing is saved — no
+  shortcut, shared page or typed spend — until a copy is restored, a book
+  imported or the book erased (`Store.loadFailed`). `autoBackup` / `lastBackup` are dead fields kept for decoding.
 - `AppData.snapshots`: one `CashSnapshot` a month, taken on launch
   (`Store.takeMonthlySnapshotIfDue`), 36 kept. They are the *only* history of
   cash and net worth — the balances are typed, so a month the app never opened
@@ -380,18 +432,12 @@ for files; moving one is a `git mv`.
   for its name and price (`ListingReader`; off with `AppData.lookUpListings`),
   never guesses a price it cannot read, and never writes the book — it leaves a
   `SharedEntry` in the App Group's `share-inbox/`, and `Store.takeSharedEntries`
-  books it on launch and on becoming active, as Add a belonging would (so the
+  books it on launch and on becoming active, as the Buy form would (so the
   purchase is an asset transaction on the account that paid). The entry's id is
   the item's, so a file read twice books once. The sheet reads `share.json`
   (accounts, each shop's last account and purpose, links already in the book),
   rewritten on every save. `MoneyField` takes the book's currency from
   `\.bookCurrency`, not `Store`, so the extension can draw it.
-  Gold and coins in Investments are priced online too (`Store.refreshPrices`,
-  `Prices`, `Finance.goldUnitPrice`): gold at the **world price** for its weight
-  and purity (no shop price can be read), coins from CoinGecko; daily / hourly
-  (`Finance.pricesDue`), off with `AppData.lookUpPrices`. An `Investment` of
-  kind "gold" or "crypto" carries `quantity` and its `value` is rewritten from
-  each price; NISA accounts stay typed.
   Vision reads the receipt live in `ScanView`, and **what the tray shows when
   the shutter is pressed is the reading**: the shutter goes straight to Check
   and save and the photo is only kept as the receipt, never read again — a
@@ -412,7 +458,25 @@ for files; moving one is a `git mv`.
   shown on Check and save beside where the phone was.
   A receipt cut off at the top or bottom leaves the field empty rather than
   guessing (`ReceiptDraft.missingTop` / `missingBottom`), and "Scan the rest"
-  joins the next photo to it (`ReceiptDraft.joined`). Japanese, English and
+  joins the next photo to it (`ReceiptDraft.joined`). The live tray takes
+  each frame through `ReceiptDraft.updated(byFrame:)`: a total found no
+  better than the one held (`totalStrength`: 3 grand-total word, 2 total
+  word, 0 a figure with no word) never replaces it, and the longer list of
+  lines stays — a frame of one line would otherwise become the total. Words
+  are matched with the gaps Vision puts between kanji closed ("合　計"), and
+  合計(税込) is a total, not a tax line. Check and save books a spend with no
+  total or no category into To review; a belonging taken off a receipt that
+  paid for more is booked at its line's price, the rest kept as a spend
+  (`Finance.receiptSplit`). Any receipt can be made a belonging there
+  ("I bought this to sell": the whole receipt or a line read); a shop's
+  `belongingOver`, or Large spend while it is on, only offers a line
+  ready-made (decision #50).
+  **Import a statement** guesses the account from the file's name until the
+  user picks one. A move needs a real account at both ends
+  (`StatementParser.booking`): a move out that pays no card and names no
+  wallet is a spend in To review; a top-up comes from the wallet it names, or
+  the picked source (last time's preselected), or is money in to review.
+  Japanese, English and
   Vietnamese are read; Vision reads in the script of the first language, so
   `ReceiptReader.otherOrder` reads again the other way when the first pass
   looks wrong. `ReceiptCasesTests` holds real Vision output, misreads included.
@@ -453,7 +517,7 @@ Warnings in `Mochi/` count as failures. After a UI change, run it on a
 simulator with the demo book and look at the screen you changed:
 
 ```bash
-xcrun simctl launch <udid> com.hoangtuan.mochi -demo 1 -tab 3   # 0 Home · 1 Transactions · 2 Wallet · 3 Belongings · 4 Plan; -open spending | buy | profit | networth; -status keeping | sold (Belongings chip); -wallet.part accounts | cards | invested; -spending.chart ring | columns | flow; -spending.period month | payPeriod | year; -planPart goals | recurring; -recurring.view list | calendar
+xcrun simctl launch <udid> com.hoangtuan.mochi -demo 1 -tab 1   # 0 Home · 1 Stock · 2 Money · 3 Reports; -open buy | sell | advice | item | expenses | card | wallet | networth; -status inStock | sold | mine; -money.part accounts | transactions | cards | fixed; -reports.part profit | expenses; -reports.period month | year; -spending.scope business | personal | all; -recurring.view list | calendar
 ```
 
 Then hand the screen to the **design-check** agent (`.claude/agents/design-check.md`):

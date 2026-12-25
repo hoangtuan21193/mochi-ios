@@ -35,11 +35,16 @@ struct Installment: Identifiable, Codable, Hashable {
     /// The account each debit leaves. With one set, the book posts every
     /// debit on its day as a move against the plan.
     var payFrom: String? = nil
+    /// 毎月のお支払日 as typed. `firstDate` is clamped to the start month, so a
+    /// 31st starting in April is stored as Apr 30 and its later debits would
+    /// all fall on the 30th. nil in a book written before it: the day of
+    /// `firstDate` stands in.
+    var payDay: Int? = nil
 }
 
 extension Installment {
     private enum CodingKeys: String, CodingKey {
-        case id, name, lender, principal, months, firstAmount, firstDate, itemID, extraPaid, closed, feeTotal, payFrom
+        case id, name, lender, principal, months, firstAmount, firstDate, itemID, extraPaid, closed, feeTotal, payFrom, payDay
     }
 
     /// Every field added after the first release is read with `decodeIfPresent`.
@@ -60,6 +65,7 @@ extension Installment {
         closed = try c.decodeIfPresent(Bool.self, forKey: .closed) ?? false
         feeTotal = try c.decodeIfPresent(Int.self, forKey: .feeTotal) ?? 0
         payFrom = try c.decodeIfPresent(String.self, forKey: .payFrom)
+        payDay = try c.decodeIfPresent(Int.self, forKey: .payDay)
     }
 }
 
@@ -81,31 +87,48 @@ struct InstallmentSchedule {
     /// The whole borrowed sum, added back up from the schedule.
     var principal: Int { months > 0 ? firstAmount + monthly * max(0, months - 1) : 0 }
 
-    /// The day the first payment leaves the bank. Days past the 28th are pulled
-    /// back so a February start cannot fall out of its own month.
+    /// The day the first payment leaves the bank, clamped to the start
+    /// month's own length only: a 30th starting in February is the 28th there.
+    /// Later months take the typed day again (`Installment.payDay`), clamped
+    /// to each month's own length.
     var firstDate: Date? {
         guard startYear > 1000, (1...12).contains(startMonth) else { return nil }
-        return Calendar.current.date(from: DateComponents(year: startYear, month: startMonth,
-                                                          day: min(max(payDay, 1), 28)))
+        let cal = Calendar.book
+        guard let first = cal.date(from: DateComponents(year: startYear, month: startMonth, day: 1)),
+              let length = cal.range(of: .day, in: .month, for: first)?.count else { return nil }
+        return cal.date(from: DateComponents(year: startYear, month: startMonth, day: min(max(payDay, 1), length)))
     }
 
-    var isComplete: Bool { months > 0 && principal > 0 && firstDate != nil }
+    /// The first line of the confirmation not typed yet, in the order it
+    /// prints them. A blank payment day is missing, not the 1st: taking it as
+    /// the 1st put every debit of the plan on the wrong day without a word.
+    enum Missing: Equatable { case payments, firstPayment, start, payDay }
+
+    var missing: Missing? {
+        if months <= 0 { return .payments }
+        if principal <= 0 { return .firstPayment }
+        if firstDate == nil { return .start }
+        if !(1...31).contains(payDay) { return .payDay }
+        return nil
+    }
+
+    var isComplete: Bool { missing == nil }
 
     /// nil until every figure the lender printed has been typed in.
     func plan(name: String, lender: String = "", itemID: String? = nil) -> Installment? {
         guard isComplete, let firstDate else { return nil }
         return Installment(name: name, lender: lender, principal: principal, months: months,
-                           firstAmount: firstAmount, firstDate: firstDate, itemID: itemID)
+                           firstAmount: firstAmount, firstDate: firstDate, itemID: itemID, payDay: payDay)
     }
 }
 
 extension Installment {
     /// The plan read back as the lender's own schedule, to fill an edit form.
     var schedule: InstallmentSchedule {
-        let parts = Calendar.current.dateComponents([.year, .month, .day], from: firstDate)
+        let parts = Calendar.book.dateComponents([.year, .month, .day], from: firstDate)
         return InstallmentSchedule(months: months, firstAmount: firstAmount, monthly: regular,
                                    startYear: parts.year ?? 0, startMonth: parts.month ?? 0,
-                                   payDay: parts.day ?? 1)
+                                   payDay: payDay ?? parts.day ?? 1)
     }
 }
 
@@ -126,10 +149,24 @@ extension Installment {
         return regular
     }
 
+    /// Payment `k` as far as the plan still owes it: an early payment
+    /// (`extraPaid`, from old books) comes off the end, so the debits after
+    /// it shrink to what is left and then stop. 0 once nothing is owed.
+    func debit(at k: Int) -> Int {
+        guard !closed else { return 0 }
+        let before = (0..<max(0, k)).reduce(0) { $0 + amount(at: $1) }
+        return max(0, min(amount(at: k), principal - extraPaid - before))
+    }
+
     /// A debit due on a weekend or holiday leaves the next business day, and
     /// "months paid" is counted from that day too.
+    /// Each month's debit is the typed day of that month, not the first
+    /// debit's day carried along: a plan starting on Apr 30 for the 31st pays
+    /// Jul 31, not Jul 30.
     func dueDate(at k: Int) -> Date {
-        BusinessCalendar.shift(Calendar.current.date(byAdding: .month, value: k, to: firstDate) ?? firstDate, .later)
+        let month = Calendar.book.date(byAdding: .month, value: k, to: firstDate) ?? firstDate
+        let nominal = payDay.map { Finance.date(day: $0, in: month) } ?? month
+        return BusinessCalendar.shift(nominal, .later)
     }
 
     /// The last scheduled payment.
@@ -139,7 +176,7 @@ extension Installment {
     /// hand: the bank debits these on its own, and five plans over sixty
     /// months would be three hundred taps.
     func paidCount(on today: Date = .now) -> Int {
-        let cal = Calendar.current
+        let cal = Calendar.book
         let day = cal.startOfDay(for: today)
         var n = 0
         for k in 0..<months where cal.startOfDay(for: dueDate(at: k)) <= day { n += 1 }
@@ -156,6 +193,14 @@ extension Installment {
     }
 
     func isSettled(on today: Date = .now) -> Bool { remaining(on: today) == 0 }
+
+    /// What has gone to the lender so far, by schedule and early payments.
+    func paid(on today: Date = .now) -> Int { principal - remaining(on: today) }
+
+    /// The share of the plan paid, 0…1; a plan with nothing to pay counts as done.
+    func paidFraction(on today: Date = .now) -> Double {
+        principal > 0 ? Double(paid(on: today)) / Double(principal) : 1
+    }
 
     /// Months still to be debited. A lump sum paid early takes months off the
     /// end of the plan rather than shrinking each payment.

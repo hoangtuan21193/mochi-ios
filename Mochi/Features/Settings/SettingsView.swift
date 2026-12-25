@@ -1,27 +1,107 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
-/// Settings, the gear on Home. The screens that are not a tab are listed
-/// first; below them only true configuration lives here, in the order it matters:
-/// whether the book is safe (backup), what it is kept in (language, currency),
-/// the rules every profit figure is computed by (channels, postage), then the
-/// rarely-touched (owners) and the destructive (data). Categories are in
-/// Inventory; wallets and cards are in Wallet — each managed where its effect
+/// Settings, the gear on Home: rows only, on a phone as on an iPad (decision
+/// D4 of .planboard/mochi-ux). Every row opens a page, in the order it matters
+/// to someone who sells: the places and costs every profit figure is computed
+/// by, then who the accounts belong to, what is captured and alerted, and the
+/// rarely-touched. Backups, export and import are one page, Your data: a card
+/// of them here as well gave two ways to one thing. An item's categories are
+/// in Stock; accounts and cards are in Money — each managed where its effect
 /// is visible.
 struct SettingsView: View {
     @Environment(Store.self) private var store
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    /// The page open beside the menu on a wide screen.
+    @State private var page: SettingsPage = .channels
+    /// The screen's measured width: whether the menu splits (`ListDetail.splits`).
+    @State private var width: CGFloat?
+
+    var body: some View {
+            Group {
+                if ListDetail<EmptyView, EmptyView>.splits(sizeClass, width: width) {
+                    ListDetail {
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 12) {
+                                if let problem = store.saveError { saveErrorCard(problem) }
+                                SettingsHub(selection: $page)
+                            }
+                            .padding(16)
+                        }
+                    } detail: {
+                        pageView(page)
+                    }
+                } else {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 12) {
+                            if let problem = store.saveError { saveErrorCard(problem) }
+                            SettingsHub()
+                        }
+                        .padding(16)
+                    }
+                }
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .background(Organic.bg)
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .pageHeader(Text("Settings"))
+    }
+
+    /// One page of a wide screen's Settings, named on a row above it: the
+    /// bar keeps "Settings" over both columns (`pageTitle`).
+    private func pageView(_ page: SettingsPage) -> some View {
+        pageBody(page)
+            .safeAreaInset(edge: .top, spacing: 0) { PaneTitle(title: page.title) }
+    }
+
+    @ViewBuilder private func pageBody(_ page: SettingsPage) -> some View {
+        switch page {
+        case .capture: AutomaticCaptureView()
+        case .rules: RulesView()
+        case .categories: SpendingCategoriesView()
+        case .notifications: NotificationsView()
+        case .household: HouseholdView()
+        case .yourData: YourDataView()
+        case .assistant: AssistantView()
+        default: SettingsConfigPage(page: page).id(page)
+        }
+    }
+
+    private func saveErrorCard(_ problem: String) -> some View { NotSavingCard(problem: problem) }
+}
+
+/// A failed write is the one thing in this app worth interrupting for: the
+/// numbers on screen would no longer be the numbers on disk. Settings shows
+/// it at its head; Home shows it in place of Start here after a book could
+/// not be read, so nobody types into a book that is never written.
+struct NotSavingCard<Footer: View>: View {
+    let problem: String
+    @ViewBuilder var footer: () -> Footer
+
+    var body: some View {
+        Card(fill: Organic.a100) {
+            Text("Not saving").font(Organic.title).foregroundStyle(Organic.a900)
+            Text(verbatim: problem).font(Organic.caption).foregroundStyle(Organic.a900).padding(.top, 2)
+            footer()
+        }
+    }
+}
+
+extension NotSavingCard where Footer == EmptyView {
+    init(problem: String) { self.init(problem: problem) { EmptyView() } }
+}
+
+/// One page of this book's configuration — a push on a phone (the hub gives
+/// it its title), the right column on a wide screen.
+struct SettingsConfigPage: View {
+    let page: SettingsPage
+    @Environment(Store.self) private var store
     @State private var chName = ""
     @State private var chRate = ""
+    @State private var chFixed = 0
     @State private var chIsPoints = false
-    /// Where a new channel's money lands. `nil` = make a wallet for it, the
-    /// common case: a marketplace holds its own balance until withdrawn.
-    @State private var shareURL: URL? = nil
-    @State private var importing = false
-    @State private var importURL: URL? = nil
-    @State private var exporting = false
-    @State private var pendingRestore: Store.BackupFile? = nil
-    @State private var backupNote: (text: String, ok: Bool)? = nil
     @State private var confirmingReset = false
+    @State private var confirmingSample = false
     @State private var addOwner = false
     @State private var addChannel = false
     @State private var oName = ""
@@ -40,126 +120,46 @@ struct SettingsView: View {
         }
     }
 
-    @Environment(\.horizontalSizeClass) private var sizeClass
-    /// The page open beside the menu on a wide screen.
-    @State private var page: SettingsPage = .rules
-
     var body: some View {
-            Group {
-                if sizeClass == .regular {
-                    ListDetail {
-                        ScrollView {
-                            VStack(alignment: .leading, spacing: 12) {
-                                if let problem = store.saveError { saveErrorCard(problem) }
-                                SettingsHub(selection: $page)
-                            }
-                            .padding(16)
-                        }
-                    } detail: {
-                        pageView(page)
-                    }
-                } else {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 12) {
-                            if let problem = store.saveError { saveErrorCard(problem) }
-                            SettingsHub()
-                            backupCard
-                            generalCard
-                            spendingCard
-                            channelsCard
-                            sellingCard
-                            ownersCard
-                            dataCard
-                        }
-                        .padding(16)
-                    }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                switch page {
+                case .general: generalCard; reserveCard
+                case .channels: channelsCard
+                case .selling: ordersCard; postageCard; withdrawalCard; targetCard
+                case .owners: ownersCard
+                default: dataCard
                 }
             }
-            .background(Organic.bg)
-            .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.inline)
-            .sheet(item: $sheet) { which in
-                switch which {
-                case .channel(let c): ChannelEditorView(channel: c)
-                case .owner(let o): OwnerEditorView(owner: o)
-                case .importHistory: ImportHistoryView()
-                }
-            }
-            .sheet(item: $shareURL) { url in ShareSheet(items: [url]) }
-            // A picked file is only read here; what it changes is shown, and
-            // asked about, on the import sheet before anything is written.
-            .fileImporter(isPresented: $importing, allowedContentTypes: [.mochiBook, .json]) { result in
-                guard case .success(let url) = result else { return }
-                importURL = url
-            }
-            .sheet(item: $importURL) { url in
-                BookImportView(url: url) { backupNote = ($0, true) }
-            }
-            .sheet(isPresented: $exporting) { BookExportView() }
-            .alert("Go back to \(pendingRestore?.label ?? "")?",
-                   isPresented: Binding(get: { pendingRestore != nil }, set: { if !$0 { pendingRestore = nil } })) {
-                Button("Restore", role: .destructive) {
-                    if let file = pendingRestore {
-                        let ok = store.replaceBook(with: file.url)
-                        backupNote = ok ? (String(localized: "Restored the copy from \(file.label)."), true)
-                                        : (String(localized: "That copy could not be read."), false)
-                    }
-                    pendingRestore = nil
-                }
-                Button("Cancel", role: .cancel) { pendingRestore = nil }
-            } message: {
-                Text("The book as it is now is kept as a timed copy first, so this can be undone the same way.")
-            }
-            .alert("Erase everything?", isPresented: $confirmingReset) {
-                Button("Erase", role: .destructive) { store.resetEverything() }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("Every wallet, card, item, loan and sales channel goes, and the settings on this screen go back to their defaults. Today's copy under Backups keeps the book as it was.")
-            }
-    }
-
-    /// One page of a wide screen's Settings. The screens the hub opens bring
-    /// their own title; a configuration card is the page itself.
-    @ViewBuilder private func pageView(_ page: SettingsPage) -> some View {
-        switch page {
-        case .rules: RulesView()
-        case .categories: SpendingCategoriesView()
-        case .notifications: NotificationsView()
-        case .household: HouseholdView()
-        case .yourData: YourDataView()
-        case .assistant: AssistantView()
-        default:
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    switch page {
-                    case .backups: backupCard
-                    case .general: generalCard
-                    case .homeCounts: spendingCard
-                    case .selling: channelsCard; sellingCard
-                    case .owners: ownersCard
-                    default: dataCard
-                    }
-                }
-                .padding(16)
-                .readableWidth()
+            .padding(16)
+            .readableWidth()
+        }
+        .background(Organic.bg)
+        .sheet(item: $sheet) { which in
+            switch which {
+            case .channel(let c): ChannelEditorView(channel: c)
+            case .owner(let o): OwnerEditorView(owner: o)
+            case .importHistory: ImportHistoryView()
             }
         }
-    }
-
-    /// A failed write is the one thing in this app worth interrupting for: the
-    /// numbers on screen would no longer be the numbers on disk.
-    private func saveErrorCard(_ problem: String) -> some View {
-        Card(fill: Organic.a100) {
-            Text("Not saving").font(Organic.title).foregroundStyle(Organic.a900)
-            Text(verbatim: problem).font(Organic.caption).foregroundStyle(Organic.a900).padding(.top, 2)
+        .alert("Erase everything?", isPresented: $confirmingReset) {
+            Button("Erase", role: .destructive) { store.resetEverything() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The whole book goes: transactions, accounts, cards, stock, sales, plans and history, and Settings go back to their defaults. A timed copy is kept first under Your data › Earlier copies, so this can be undone.")
+        }
+        .alert("Load the sample book?", isPresented: $confirmingSample) {
+            Button("Load") { store.loadDemoData() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("It takes the place of this book, with its accounts, places you sell and settings. The book as it is now is kept first as a timed copy under Your data › Earlier copies.")
         }
     }
 
     /// Language and currency: set on the first day and rarely again, but they
-    /// shape every screen, so they sit right under the backup.
+    /// shape every screen, so they lead this book's rows.
     private var generalCard: some View {
         Card {
-            Text("General").font(Organic.title).padding(.bottom, 6)
             DropdownRow(label: "Language", value: Text(String(localized: store.language.name))) {
                 ForEach(AppLanguage.allCases) { l in
                     Button {
@@ -187,25 +187,31 @@ struct SettingsView: View {
                     }
                 }
             }
-            HelpText("Every figure in the book is shown in \(String(localized: store.currency.name)). Personal loans keep their own currency.")
+            HelpText("Every figure in the book is shown in \(String(localized: store.currency.name)).")
         }
     }
 
     /// Who a card or wallet belongs to. Set once, read never — which is why it
-    /// stopped earning a section on the Wallet screen.
+    /// has no section on Money.
     private var ownersCard: some View {
         Group {
-            SectionHeader(title: "Owners", subtitle: "Who a card or wallet belongs to",
-                          isOpen: addOwner) { addOwner.toggle() }
+            // The page is already called Owners; the header is here for its
+            // +, which every list keeps at its head.
+            SectionHeader(subtitle: "Who a card or account belongs to", isOpen: addOwner) { addOwner.toggle() }
             if addOwner {
                 Card {
+                    let taken = store.isOwnerNameTaken(oName)
                     HStack(spacing: 8) {
                         FormField("Name", text: $oName)
                         AddPill {
-                            guard !oName.isEmpty else { return }
-                            store.data.owners.append(Owner(name: oName))
-                            store.save(); oName = ""; addOwner = false
+                            guard store.addOwner(Owner(name: oName)) else { return }
+                            oName = ""; addOwner = false
                         }
+                        .disabled(oName.trimmingCharacters(in: .whitespaces).isEmpty || taken)
+                    }
+                    if taken {
+                        HelpText("There is already an owner called \(oName.trimmingCharacters(in: .whitespaces)).", tone: .warning)
+                            .padding(.top, 6)
                     }
                 }
             }
@@ -225,23 +231,26 @@ struct SettingsView: View {
 
     private func ownerMeta(_ o: Owner) -> LocalizedStringKey {
         let cards = store.data.cards.filter { $0.ownerID == o.id }.count
-        let wallets = store.data.wallets.filter { $0.ownerID == o.id }.count
+        let accounts = store.data.wallets.filter { $0.ownerID == o.id }.count
         // One key, both counts. English needs the two plurals; the catalogue
         // carries them, and a language without plurals writes one form.
-        return "\(cards) cards · \(wallets) wallets"
+        return "\(cards) cards · \(accounts) accounts"
     }
 
     /// Demo data and the way back out of it.
     private var dataCard: some View {
         Card {
-            CardHeader(title: "Data",
-                       subtitle: store.isEmptyBook
-                           ? "Nothing entered yet. Load a sample book to see how the screens read with real numbers in them."
-                           : "\(store.data.items.count) items · \(store.data.wallets.count) wallets · \(store.data.cards.count) cards")
+            // The page is titled Data already; the card opens on what it holds.
+            HelpText(store.isEmptyBook
+                         ? "Nothing entered yet. Load a sample book to see how the screens read with real numbers in them."
+                         : "Items: \(store.data.items.count) · Accounts: \(store.data.wallets.count) · Cards: \(store.data.cards.count)")
                 .padding(.bottom, 8)
             if store.isEmptyBook {
-                PrimaryButton(title: "Load sample data") { store.loadDemoData() }
-            } else {
+                PrimaryButton(title: "Load a sample book") { confirmingSample = true }
+            }
+            // A book that could not be read opens empty, and Erase is one of
+            // the two ways out the warning names: it stays offered then.
+            if !store.isEmptyBook || store.loadFailed {
                 DeleteButton(title: "Erase everything") { confirmingReset = true }
             }
             // Between "one item" and "the whole book" sits the import: dozens of
@@ -263,63 +272,36 @@ struct SettingsView: View {
         }
     }
 
-    /// Two kinds of safety, neither of them a cloud the app cannot see: a copy
-    /// the app keeps by itself each day the book changes, and a file the user
-    /// keeps wherever they like. The old iCloud toggle had no container behind
-    /// it and never wrote a byte.
-    private var backupCard: some View {
-        Card {
-            CardHeader(title: "Backups",
-                       subtitle: "A copy of the book is kept on this phone each day it changes, for 30 days. Export a file now and then to keep one somewhere of your own.")
-                .padding(.bottom, 8)
-            HStack(spacing: 7) {
-                PrimaryButton(title: "Export book file", icon: "square.and.arrow.up") { exporting = true }
-                SecondaryButton(title: "Import", icon: "square.and.arrow.down", style: .quiet) { importing = true }
+    /// Whether a sale is a record or an order to see through. Says what each
+    /// means, because it decides when the money counts.
+    private var ordersCard: some View {
+        Group {
+            Card(padding: .list) {
+                ToggleRow(title: Text("Follow each order"),
+                          detail: Text("To ship → Shipped → Waiting for money → Done"),
+                          isOn: Binding(get: { store.tracksOrders }, set: { store.setTracksOrders($0) }))
             }
-            let copies = store.backups
-            if copies.isEmpty {
-                HelpText("No daily copy yet — the first one is taken the next time the book changes.")
-                    .padding(.top, 8)
-            } else {
-                DropdownRow(label: "Earlier copies · \(copies.count)", value: Text("Restore…")) {
-                    ForEach(copies) { file in
-                        Button {
-                            pendingRestore = file
-                        } label: {
-                            Text(file.label)
-                            Text(ByteCountFormatter.string(fromByteCount: Int64(file.bytes), countStyle: .file))
-                        }
-                    }
-                }
-                .padding(.top, 6)
-            }
-            if let note = backupNote {
-                HelpText(verbatim: note.text, tone: note.ok ? .positive : .warning).padding(.top, 6)
+            HelpText(store.tracksOrders
+                     ? "A new sale starts at To ship. Its money reaches your account on the day the marketplace pays; its profit counts on the day it sold."
+                     : "A sale is done when you record it, and its money lands in your account on that day.")
+                .padding(.horizontal, 4)
+            if !store.tracksOrders, store.ordersInProgress > 0 {
+                HelpText("Orders already on their way (\(store.ordersInProgress)) keep their steps until they are done.")
+                    .padding(.horizontal, 4)
             }
         }
     }
 
     /// What postage usually costs. Items can say otherwise one by one.
-    private var sellingCard: some View {
+    private var postageCard: some View {
         Card {
-            CardHeader(title: "Selling",
-                       subtitle: "Postage comes out of what a cash sale pays you. An item can override this on its own page.")
+            CardHeader(title: "Postage",
+                       subtitle: "Filled in on each sale, where you can change it.")
                 .padding(.bottom, 8)
-            HStack {
-                Text("Default shipping").font(Organic.value)
-                Spacer()
-                MoneyField("0", value: Binding(
-                    get: { store.data.defaultShippingFee },
-                    set: { store.data.defaultShippingFee = $0; store.save() }),
-                    alignment: .trailing)
-                .frame(width: 120)
-            }
+            amountRow("Usual postage", Binding(get: { store.data.defaultShippingFee }, set: { store.setDefaultPostage($0) }))
             HStack(spacing: 5) {
                 ForEach([0, 210, 850, 1000], id: \.self) { amount in
-                    Button {
-                        store.data.defaultShippingFee = amount
-                        store.save()
-                    } label: {
+                    Button { store.setDefaultPostage(amount) } label: {
                         Chip(label: amount == 0 ? Text("Free") : Text(verbatim: store.format(amount)),
                              selected: store.data.defaultShippingFee == amount)
                     }
@@ -330,41 +312,62 @@ struct SettingsView: View {
         }
     }
 
-    /// What Home's "You have" adds up (decision #36), and the cash floor the
-    /// forecast warns about.
-    private var spendingCard: some View {
+    /// The fee sits on each marketplace balance: Mercari and Amazon do not
+    /// charge the same, and one figure for all would be wrong for one of them.
+    private var withdrawalCard: some View {
         Card {
-            CardHeader(title: "What Home counts",
-                       subtitle: "“You have” on Home adds up the places switched on here. Nothing owed is taken off; the cards due are shown right under it.")
+            CardHeader(title: "Withdrawal fee",
+                       subtitle: "What a marketplace takes each time you move its balance to your bank. Buy advice and the cards’ forecast count it.")
                 .padding(.bottom, 8)
-            ForEach(Finance.HoldingSource.allCases) { source in
-                Toggle(isOn: Binding(get: { store.holdingSources.contains(source) },
-                                     set: { store.setHoldingSource(source, counted: $0) })) {
-                    Text(HomeView.name(source)).font(Organic.value)
+            if store.marketplaces.isEmpty {
+                HelpText("No marketplace balance yet. Add one in Money › Accounts and say which bank it pays out to.")
+            }
+            VStack(spacing: Organic.Space.m) {
+                ForEach(store.marketplaces) { w in
+                    amountRow(verbatim: w.name, Binding(get: { w.payoutFee ?? 0 }, set: { store.setWithdrawalFee(w, $0) }))
                 }
-                .tint(Organic.accent)
-                .frame(minHeight: 44)
             }
-            HStack {
-                Text("Safety reserve").font(Organic.value)
-                Spacer()
-                MoneyField("0", value: Binding(
-                    get: { store.data.safetyBuffer },
-                    set: { store.setSafetyBuffer($0) }),
-                    alignment: .trailing)
-                .frame(width: 140)
-            }
-            .padding(.top, 8)
-            HelpText("The forecast warns when cash is about to fall under this line.")
-                .padding(.top, 6)
         }
     }
 
-    /// A channel is one way to sell: cash (% fee) or points (% bonus).
+    private var targetCard: some View {
+        Card {
+            CardHeader(title: "Target profit",
+                       subtitle: "Buy advice works back from this to the most to pay. Points count towards it.")
+                .padding(.bottom, 8)
+            amountRow("On each item", Binding(get: { store.targetProfit }, set: { store.setTargetProfit($0) }))
+        }
+    }
+
+    private func amountRow(_ label: LocalizedStringKey, _ value: Binding<Int>) -> some View {
+        amountRow(Text(label), value)
+    }
+    private func amountRow(verbatim name: String, _ value: Binding<Int>) -> some View {
+        amountRow(Text(verbatim: name), value)
+    }
+    private func amountRow(_ label: Text, _ value: Binding<Int>) -> some View {
+        HStack {
+            label.font(Organic.value)
+            Spacer()
+            MoneyField("0", value: value, alignment: .trailing).frame(width: 140)
+        }
+    }
+
+    /// The floor the household's shortfall is measured from (decision #45):
+    /// Home's verdict, the widget and the "Short by" alert warn once the
+    /// payments would take the household below it.
+    private var reserveCard: some View {
+        Card {
+            amountRow("Safety reserve", Binding(get: { store.data.safetyBuffer }, set: { store.setSafetyBuffer($0) }))
+            HelpText("Mochi warns you when the payments coming would leave less than this.")
+                .padding(.top, 8)
+        }
+    }
+
+    /// A place you sell pays money, less its fee, or points, with a bonus.
     private var channelsCard: some View {
         Group {
-            SectionHeader(title: "Sales channels",
-                          subtitle: "Cash channels take a fee; point channels pay a bonus in points.",
+            SectionHeader(subtitle: "Each sale takes the fee from here. Tap a place to change it.",
                           isOpen: addChannel) { addChannel.toggle() }
             if addChannel { Card { addChannelForm } }
             Card(padding: .list) {
@@ -372,11 +375,7 @@ struct SettingsView: View {
                 // A fresh book has none. Say what one is and what it does
                 // before asking for it — the + alone reads as "add a thing".
                 Text("""
-                     A channel is a place you sell: Mercari, Rakuma, PayPay Flea, a second-hand shop's trade-in counter.
-
-                     Each one knows its fee — Mercari keeps 10%, so a ¥10,000 sale pays you ¥9,000 — which is what the sell planner and the sell-all figure work from. Point channels (MapCamera trade-in points) pay a bonus in points instead of cash. Selling never moves a wallet balance: you type those in from the bank.
-
-                     Add one with the + above. Items pick their planned channel from this list.
+                     Add Mercari, Rakuma, eBay or a shop’s trade-in counter. Its fee comes off each sale: Mercari keeps 10%, so a ¥10,000 sale leaves ¥9,000 before postage. A shop that pays in points is a place too.
                      """)
                     .font(Organic.value).foregroundStyle(Organic.n700)
                     .padding(.vertical, 6)
@@ -384,10 +383,10 @@ struct SettingsView: View {
             ForEach(store.data.channels) { ch in
                 RowButton(first: ch.id == store.data.channels.first?.id, action: { sheet = .channel(ch) }) {
                     HStack {
-                        Text(ch.name).font(Organic.row)
-                        if ch.isPoints { Badge("POINT", tone: .accent) } else { Badge("CASH", tone: .sage) }
+                        Text(verbatim: ch.name).font(Organic.row)
+                        if ch.isPoints { Badge("Points", tone: .accent) }
                         Spacer()
-                        Text("\(ch.rate.formatted())%").font(Organic.valueStrong)
+                        Text(verbatim: feeLine(ch)).font(Organic.valueStrong)
                     }
                 }
             }
@@ -395,28 +394,40 @@ struct SettingsView: View {
         }
     }
 
-    /// Name, fee, cash/point. Nothing about where money goes: a sale is a
-    /// record, and the bank balance is typed in by hand.
+    /// "13% + ¥50": the rate, and the flat fee when there is one.
+    private func feeLine(_ ch: SalesChannel) -> String {
+        let rate = "\(ch.rate.formatted())%"
+        guard let fixed = ch.fixedFee, fixed > 0 else { return rate }
+        return rate + " + " + store.format(fixed)
+    }
+
+    /// Name, fee, cash/point. Nothing about where money goes: that is picked
+    /// per sale. The link to sold prices is on the place's own sheet.
     private var addChannelForm: some View {
         VStack(alignment: .leading, spacing: 8) {
+            FormField("Place (Mercari, Rakuma…)", text: $chName)
             HStack(spacing: 8) {
-                FormField("Channel (Mercari, Rakuma…)", text: $chName)
-                FormField("%", text: $chRate, decimal: true).frame(width: 64)
-                ToggleChip(label: chIsPoints ? "Point" : "Cash",
-                           tint: chIsPoints ? Organic.a600 : Organic.s600) { chIsPoints.toggle() }
+                FormField(chIsPoints ? "Bonus %" : "Fee %", text: $chRate, decimal: true)
+                if !chIsPoints { MoneyField("Fixed fee", value: $chFixed) }
+            }
+            ChipPicker(options: ["cash", "points"], selection: chIsPoints ? "points" : "cash",
+                       display: { $0 == "points" ? Text("Pays in points") : Text("Pays in money") }) { chIsPoints = $0 == "points" }
+            let taken = store.isChannelNameTaken(chName)
+            if taken {
+                HelpText("There is already a place called \(chName.trimmingCharacters(in: .whitespaces)).", tone: .warning)
             }
             HStack {
-                HelpText(chIsPoints
-                         ? "Pays \(chRate.isEmpty ? "0" : chRate)% on top of the price, in points."
-                         : "Keeps \(chRate.isEmpty ? "0" : chRate)% of the sale price as its fee.")
+                let rate = Finance.parseRate(chRate) ?? 0
+                let valid = Finance.isValidChannelRate(rate, isPoints: chIsPoints)
+                let new = SalesChannel(name: chName, rate: rate, isPoints: chIsPoints,
+                                       fixedFee: chIsPoints || chFixed == 0 ? nil : chFixed)
+                ChannelFeeLine(channel: new)
                 Spacer()
                 AddPill {
-                    guard !chName.isEmpty else { return }
-                    store.addChannel(SalesChannel(name: chName,
-                                                  rate: Double(chRate.replacingOccurrences(of: ",", with: ".")) ?? 0,
-                                                  isPoints: chIsPoints))
-                    chName = ""; chRate = ""; chIsPoints = false; addChannel = false
+                    guard valid, store.addChannel(new) else { return }
+                    chName = ""; chRate = ""; chFixed = 0; chIsPoints = false; addChannel = false
                 }
+                .disabled(chName.trimmingCharacters(in: .whitespaces).isEmpty || taken || !valid)
             }
         }
         .padding(.bottom, 6)

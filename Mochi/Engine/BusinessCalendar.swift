@@ -21,7 +21,7 @@ enum BusinessCalendar {
     }
 
     static func shift(_ date: Date, _ rule: Shift) -> Date {
-        let cal = Calendar.current
+        let cal = Calendar.book
         var d = cal.startOfDay(for: date)
         switch rule {
         case .none: return d
@@ -36,7 +36,7 @@ enum BusinessCalendar {
     /// The business day `n` business days after `date` — a marketplace
     /// withdrawal requested today that takes three of them.
     static func adding(businessDays n: Int, to date: Date) -> Date {
-        let cal = Calendar.current
+        let cal = Calendar.book
         var d = cal.startOfDay(for: date)
         var left = n
         while left > 0 {
@@ -50,7 +50,7 @@ enum BusinessCalendar {
     /// `deadline` — a debit leaves early on its day, so money arriving that
     /// same day is too late.
     static func latestStart(businessDays n: Int, arrivingBy deadline: Date) -> Date {
-        let cal = Calendar.current
+        let cal = Calendar.book
         let end = cal.startOfDay(for: deadline)
         var d = cal.date(byAdding: .day, value: -1, to: end)!
         while !isBusinessDay(d) || adding(businessDays: n, to: d) >= end {
@@ -60,7 +60,7 @@ enum BusinessCalendar {
     }
 
     static func isBusinessDay(_ date: Date) -> Bool {
-        let cal = Calendar.current
+        let cal = Calendar.book
         let weekday = cal.component(.weekday, from: date)
         if weekday == 1 || weekday == 7 { return false }
         let c = cal.dateComponents([.year, .month, .day], from: date)
@@ -70,7 +70,7 @@ enum BusinessCalendar {
     }
 
     static func isHoliday(_ date: Date) -> Bool {
-        let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        let c = Calendar.book.dateComponents([.year, .month, .day], from: date)
         return holidays(in: c.year!).contains(key(c.month!, c.day!))
     }
 
@@ -92,7 +92,7 @@ enum BusinessCalendar {
         days.insert(key(3, equinox(year, base: 20.8431)))  // 春分の日
         days.insert(key(9, equinox(year, base: 23.2488)))  // 秋分の日
 
-        let cal = Calendar.current
+        let cal = Calendar.book
         func date(_ k: Int) -> Date { cal.date(from: DateComponents(year: year, month: k / 100, day: k % 100))! }
         func k(_ d: Date) -> Int { key(cal.component(.month, from: d), cal.component(.day, from: d)) }
 
@@ -116,7 +116,7 @@ enum BusinessCalendar {
     }
 
     private static func nthMonday(_ n: Int, of month: Int, _ year: Int) -> Int {
-        let cal = Calendar.current
+        let cal = Calendar.book
         let first = cal.date(from: DateComponents(year: year, month: month, day: 1))!
         let weekday = cal.component(.weekday, from: first) // 1 = Sunday, 2 = Monday
         let firstMonday = 1 + (9 - weekday) % 7

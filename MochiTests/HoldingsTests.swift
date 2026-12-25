@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import Mochi
 
-/// Home's "You have": the sources picked in Settings added up, nothing owed
-/// taken off, and the cards due this round shown apart (decision #36).
+/// The money you have: accounts and marketplace balances, nothing owed taken
+/// off, and the cards due this round shown apart (decision #36).
 struct HoldingsTests {
     static func day(_ y: Int, _ m: Int, _ d: Int) -> Date {
         Calendar.current.date(from: DateComponents(year: y, month: m, day: d, hour: 12))!
@@ -22,27 +22,24 @@ struct HoldingsTests {
         return a
     }
 
-    @Test func byDefaultAccountsMarketplaceGoldAndCoinsAreCounted() {
+    @Test func onlyAccountsAndMarketplacesAreCounted() {
         let h = Finance.holdings(book())
-        #expect(h.parts.map(\.source) == [.accounts, .marketplace, .gold, .crypto])
-        #expect(h.parts.map(\.amount) == [530_000, 42_000, 400_000, 460_000])
-        #expect(h.total == 1_432_000, "funds, points and money lent are left out until picked")
+        #expect(h.parts.map(\.source) == [.accounts, .marketplace])
+        #expect(h.parts.map(\.amount) == [530_000, 42_000])
+        #expect(h.total == 572_000, "gold, coins, funds, points and money lent are not money you have")
     }
 
-    @Test func theSourcesPickedAreTheOnesCounted() {
+    /// What an older version was told to count is kept in the file, not read.
+    @Test func theOldChoiceOfSourcesIsNotRead() {
         var a = book()
-        a.holdingSources = ["accounts", "funds", "points", "lent"]
-        let h = Finance.holdings(a)
-        #expect(h.parts.map(\.source) == [.accounts, .funds, .points, .lent])
-        #expect(h.total == 530_000 + 820_000 + 5_000 + 20_000)
-        a.holdingSources = []
-        #expect(Finance.holdings(a).total == 0)
+        a.holdingSources = ["gold", "lent"]
+        #expect(Finance.holdings(a) == Finance.holdings(book()))
     }
 
     @Test func aSourceHoldingNothingIsNotListed() {
         var a = book()
-        a.investments = []
-        #expect(Finance.holdings(a).parts.map(\.source) == [.accounts, .marketplace])
+        a.wallets.removeLast()
+        #expect(Finance.holdings(a).parts.map(\.source) == [.accounts])
     }
 
     @Test func theCardsDueAreShownApartAndTakenOffWhatIsLeft() {
@@ -50,8 +47,26 @@ struct HoldingsTests {
         let today = Self.day(2026, 9, 6)
         let a = book()
         #expect(Finance.cardsDue(a, today: today) == 300_000)
-        #expect(Finance.leftAfterCards(a, today: today) == 1_432_000 - 300_000)
+        #expect(Finance.leftAfterCards(a, today: today) == 530_000 + 42_000 - 300_000)
         // Nothing owed is taken off what you have itself.
-        #expect(Finance.holdings(a).total == 1_432_000)
+        #expect(Finance.holdings(a).total == 572_000)
+    }
+
+    /// Two cards on one day are both named under their one amount, and what is
+    /// left is the figure Home shows, not the bank's running balance.
+    @MainActor @Test func theNextPaymentNamesEveryCardAndSaysHomesFigure() {
+        var a = book()
+        // No closing day: the statement closes today, so it is due whenever this runs.
+        a.cards = [CreditCard(name: "Rakuten Card", dueDay: 10, debt: 200_000),
+                   CreditCard(name: "SMBC Card", dueDay: 10, debt: 100_000)]
+        let s = Store(data: .empty)
+        s.data = a
+        #expect(s.cardsDue == 300_000)
+        let day = Finance.DueDay(date: Self.day(2026, 9, 10), amount: -300_000, names: ["Rakuten Card", "SMBC Card"], balanceAfter: 230_000)
+        let line = s.nextPaymentLine(day)
+        #expect(line.contains("Rakuten Card and SMBC Card on"))
+        #expect(line.contains(s.format(300_000)))
+        #expect(line.contains("Cash left once the cards are paid: \(s.format(s.leftAfterCards))"))
+        #expect(!line.contains(s.format(230_000)))
     }
 }

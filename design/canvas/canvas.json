@@ -3,629 +3,1151 @@
  "attachments": {},
  "boards": {
   "AddCard.dc.html": {
-   "h": 1120,
+   "h": 1317,
    "is_interactive": true,
-   "title": "Add a card — Wallet › Cards and plans › +",
-   "w": 390,
-   "x": 1880,
-   "y": 2000
-  },
-  "AddChannel.dc.html": {
-   "h": 1180,
-   "is_interactive": true,
-   "title": "Add a place to sell — Settings › Places to sell",
-   "w": 390,
-   "x": 2820,
-   "y": 11680
-  },
-  "AddCrypto.dc.html": {
-   "h": 1640,
-   "is_interactive": true,
-   "title": "Add crypto — Investments › Crypto +",
-   "w": 390,
-   "x": 6580,
-   "y": 2000
-  },
-  "AddGold.dc.html": {
-   "h": 1180,
-   "is_interactive": true,
-   "title": "Add gold — Investments › Gold +",
-   "w": 390,
-   "x": 5640,
-   "y": 2000
-  },
-  "AddInvestment.dc.html": {
-   "h": 720,
-   "is_interactive": true,
-   "title": "Add an investment — Wallet › Invested › +",
-   "w": 390,
-   "x": 6110,
-   "y": 2000
-  },
-  "AddItem.dc.html": {
-   "h": 1080,
-   "is_interactive": true,
-   "title": "Add a belonging — Belongings › +",
-   "w": 390,
-   "x": 2350,
-   "y": 7600
-  },
-  "AddItemDark.dc.html": {
-   "h": 1080,
-   "is_interactive": true,
-   "title": "Add a belonging · dark",
-   "w": 390,
-   "x": 7050,
-   "y": 16660
-  },
-  "AddMarketplace.dc.html": {
-   "h": 860,
-   "is_interactive": true,
-   "title": "Add a marketplace balance — Wallet › + by Cash and wallets",
+   "title": "New credit card — Money › Cards › +",
    "w": 390,
    "x": 3760,
-   "y": 2000
+   "y": 19827
   },
-  "AddPlan.dc.html": {
-   "h": 1120,
+  "AddCardDark.dc.html": {
+   "h": 1317,
    "is_interactive": true,
-   "title": "Add a plan — Wallet › Cards and plans › +",
+   "title": "New credit card — Money › Cards › + · dark",
+   "w": 390,
+   "x": 11360,
+   "y": 19827
+  },
+  "AddChannel.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "Places you sell — Settings, adding one",
+   "w": 390,
+   "x": 3290,
+   "y": 39640
+  },
+  "AddChannelDark.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "Places you sell — Settings, adding one · dark",
+   "w": 390,
+   "x": 10890,
+   "y": 39640
+  },
+  "AddItem.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "Buy — + › Buy",
+   "w": 390,
+   "x": 0,
+   "y": 4700
+  },
+  "AddItemDark.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "Buy — + › Buy · dark",
+   "w": 390,
+   "x": 7600,
+   "y": 4700
+  },
+  "AddMarketplace.dc.html": {
+   "h": 1902,
+   "is_interactive": true,
+   "title": "New marketplace balance — Money › Accounts › +",
+   "w": 390,
+   "x": 4700,
+   "y": 19827
+  },
+  "AddMarketplaceDark.dc.html": {
+   "h": 1902,
+   "is_interactive": true,
+   "title": "New marketplace balance — Money › Accounts › + · dark",
+   "w": 390,
+   "x": 12300,
+   "y": 19827
+  },
+  "AddMenu.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "Buy or sell — the + over every tab",
    "w": 390,
    "x": 2350,
-   "y": 2000
+   "y": 0
+  },
+  "AddMenuDark.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "Buy or sell — the + over every tab · dark",
+   "w": 390,
+   "x": 9950,
+   "y": 0
+  },
+  "AddPlan.dc.html": {
+   "h": 1322,
+   "is_interactive": true,
+   "title": "New instalment plan — Money › Cards › +",
+   "w": 390,
+   "x": 4230,
+   "y": 19827
+  },
+  "AddPlanDark.dc.html": {
+   "h": 1322,
+   "is_interactive": true,
+   "title": "New instalment plan — Money › Cards › + · dark",
+   "w": 390,
+   "x": 11830,
+   "y": 19827
   },
   "ApplePayCategory.dc.html": {
    "h": 844,
    "is_interactive": true,
    "title": "After an Apple Pay payment — picking the category",
    "w": 390,
-   "x": 7520,
-   "y": 11680
+   "x": 470,
+   "y": 44038
+  },
+  "ApplePayCategoryDark.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "After an Apple Pay payment — picking the category · dark",
+   "w": 390,
+   "x": 8070,
+   "y": 44038
   },
   "ApplePayConfirm.dc.html": {
    "h": 844,
    "is_interactive": true,
    "title": "After an Apple Pay payment — Mochi asks, over any screen",
    "w": 390,
-   "x": 7050,
-   "y": 11680
+   "x": 0,
+   "y": 44038
+  },
+  "ApplePayConfirmDark.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "After an Apple Pay payment — Mochi asks, over any screen · dark",
+   "w": 390,
+   "x": 7600,
+   "y": 44038
   },
   "Assistant.dc.html": {
-   "h": 1000,
+   "h": 1110,
    "is_interactive": true,
    "title": "Ask Mochi — Settings, or Siri",
    "w": 390,
-   "x": 2350,
-   "y": 11680
+   "x": 940,
+   "y": 44038
+  },
+  "AssistantDark.dc.html": {
+   "h": 1110,
+   "is_interactive": true,
+   "title": "Ask Mochi — Settings, or Siri · dark",
+   "w": 390,
+   "x": 8540,
+   "y": 44038
   },
   "AutoApplePay.dc.html": {
-   "h": 1480,
+   "h": 1060,
    "is_interactive": true,
-   "title": "Apple Pay automation — Automatic capture › Apple Pay",
+   "title": "Apple Pay automation — Automatic capture",
    "w": 390,
-   "x": 6110,
-   "y": 11680
+   "x": 1410,
+   "y": 39640
+  },
+  "AutoApplePayDark.dc.html": {
+   "h": 1060,
+   "is_interactive": true,
+   "title": "Apple Pay automation — Automatic capture · dark",
+   "w": 390,
+   "x": 9010,
+   "y": 39640
   },
   "AutoCapture.dc.html": {
-   "h": 720,
+   "h": 480,
    "is_interactive": true,
-   "title": "Automatic capture — Settings › Automatic capture",
+   "title": "Automatic capture — Settings",
    "w": 390,
-   "x": 5640,
-   "y": 11680
+   "x": 940,
+   "y": 39640
+  },
+  "AutoCaptureDark.dc.html": {
+   "h": 480,
+   "is_interactive": true,
+   "title": "Automatic capture — Settings · dark",
+   "w": 390,
+   "x": 8540,
+   "y": 39640
   },
   "AutoEmail.dc.html": {
-   "h": 1460,
+   "h": 800,
    "is_interactive": true,
-   "title": "Card email automation — Automatic capture › Card emails",
-   "w": 390,
-   "x": 6580,
-   "y": 11680
-  },
-  "AutoFillAdd.dc.html": {
-   "h": 1360,
-   "is_interactive": true,
-   "title": "New auto-fill — Auto-fill › +, or Always do this",
-   "w": 390,
-   "x": 3760,
-   "y": 11680
-  },
-  "BelongingDetail.dc.html": {
-   "h": 1660,
-   "is_interactive": true,
-   "title": "A belonging to sell — Belongings › a thing",
-   "w": 390,
-   "x": 470,
-   "y": 7600
-  },
-  "BelongingDetailDark.dc.html": {
-   "h": 1660,
-   "is_interactive": true,
-   "title": "A belonging to sell · dark",
-   "w": 390,
-   "x": 3760,
-   "y": 16660
-  },
-  "BelongingKeep.dc.html": {
-   "h": 1100,
-   "is_interactive": true,
-   "title": "A belonging kept to use — real cost a month",
+   "title": "Card email automation — Automatic capture",
    "w": 390,
    "x": 1880,
-   "y": 7600
+   "y": 39640
+  },
+  "AutoEmailDark.dc.html": {
+   "h": 800,
+   "is_interactive": true,
+   "title": "Card email automation — Automatic capture · dark",
+   "w": 390,
+   "x": 9480,
+   "y": 39640
+  },
+  "BelongingDetail.dc.html": {
+   "h": 1330,
+   "is_interactive": true,
+   "title": "An item in stock — Stock › an item",
+   "w": 390,
+   "x": 1880,
+   "y": 9338
+  },
+  "BelongingDetailDark.dc.html": {
+   "h": 1330,
+   "is_interactive": true,
+   "title": "An item in stock — Stock › an item · dark",
+   "w": 390,
+   "x": 9480,
+   "y": 9338
+  },
+  "BelongingKeep.dc.html": {
+   "h": 1330,
+   "is_interactive": true,
+   "title": "A thing kept to use — Stock › Mine",
+   "w": 390,
+   "x": 2820,
+   "y": 9338
+  },
+  "BelongingKeepDark.dc.html": {
+   "h": 1330,
+   "is_interactive": true,
+   "title": "A thing kept to use — Stock › Mine · dark",
+   "w": 390,
+   "x": 10420,
+   "y": 9338
+  },
+  "BelongingSold.dc.html": {
+   "h": 1430,
+   "is_interactive": true,
+   "title": "A sold item, its order followed",
+   "w": 390,
+   "x": 2350,
+   "y": 9338
+  },
+  "BelongingSoldDark.dc.html": {
+   "h": 1430,
+   "is_interactive": true,
+   "title": "A sold item, its order followed · dark",
+   "w": 390,
+   "x": 9950,
+   "y": 9338
   },
   "Belongings.dc.html": {
-   "h": 1260,
+   "h": 1060,
    "is_interactive": true,
-   "title": "Belongings",
+   "title": "Stock · In stock",
    "w": 390,
    "x": 0,
-   "y": 7600
+   "y": 9338
   },
   "BelongingsDark.dc.html": {
-   "h": 1260,
+   "h": 1060,
    "is_interactive": true,
-   "title": "Belongings · dark",
+   "title": "Stock · In stock · dark",
    "w": 390,
-   "x": 3290,
-   "y": 16660
+   "x": 7600,
+   "y": 9338
   },
   "BelongingsSold.dc.html": {
-   "h": 1260,
+   "h": 1200,
    "is_interactive": true,
-   "title": "Belongings · Sold",
+   "title": "Stock · Sold",
    "w": 390,
    "x": 470,
-   "y": 18300
+   "y": 9338
   },
   "BelongingsSoldDark.dc.html": {
-   "h": 1260,
+   "h": 1200,
    "is_interactive": true,
-   "title": "Belongings · Sold · dark",
+   "title": "Stock · Sold · dark",
    "w": 390,
-   "x": 3760,
-   "y": 18460
+   "x": 8070,
+   "y": 9338
   },
   "BelongingsUse.dc.html": {
-   "h": 1260,
+   "h": 844,
    "is_interactive": true,
-   "title": "Belongings · To use",
+   "title": "Stock · Mine — things kept to use",
    "w": 390,
-   "x": 0,
-   "y": 18300
+   "x": 1410,
+   "y": 9338
   },
   "BelongingsUseDark.dc.html": {
-   "h": 1260,
+   "h": 844,
    "is_interactive": true,
-   "title": "Belongings · To use · dark",
+   "title": "Stock · Mine — things kept to use · dark",
    "w": 390,
-   "x": 3290,
-   "y": 18460
+   "x": 9010,
+   "y": 9338
   },
   "BookExport.dc.html": {
    "h": 844,
    "is_interactive": true,
-   "title": "Export book — Settings › Backups › Export book file, or Your data › Whole book",
+   "title": "Export book — Your data",
    "w": 390,
-   "x": 8460,
-   "y": 11680
+   "x": 4700,
+   "y": 39640
   },
   "BookExportDark.dc.html": {
    "h": 844,
    "is_interactive": true,
-   "title": "Export book · dark",
+   "title": "Export book — Your data · dark",
    "w": 390,
-   "x": 8930,
-   "y": 11680
+   "x": 12300,
+   "y": 39640
   },
   "BookImport.dc.html": {
-   "h": 980,
+   "h": 844,
    "is_interactive": true,
-   "title": "Import book — a .mochi file opened from the share sheet, AirDrop or Files, or Settings › Import",
+   "title": "Import book — a .mochi file opened, or Your data",
    "w": 390,
-   "x": 9400,
-   "y": 11680
+   "x": 5170,
+   "y": 39640
   },
   "BookImportDark.dc.html": {
-   "h": 980,
+   "h": 844,
    "is_interactive": true,
-   "title": "Import book · dark",
+   "title": "Import book — a .mochi file opened, or Your data · dark",
    "w": 390,
-   "x": 9870,
-   "y": 11680
-  },
-  "Budget.dc.html": {
-   "h": 1200,
-   "is_interactive": true,
-   "title": "Plan tab · Budget",
-   "w": 390,
-   "x": 0,
-   "y": 9720
+   "x": 12770,
+   "y": 39640
   },
   "BuyAdvice.dc.html": {
-   "h": 1620,
+   "h": 1770,
    "is_interactive": true,
-   "title": "Buy advice — Belongings, Home › Bought to sell, or the widget",
+   "title": "Buy advice — Stock › More, the widget or Siri",
    "w": 390,
-   "x": 1410,
-   "y": 7600
+   "x": 0,
+   "y": 14818
   },
   "BuyAdviceDark.dc.html": {
-   "h": 1620,
+   "h": 1770,
    "is_interactive": true,
-   "title": "Buy advice · dark",
+   "title": "Buy advice — Stock › More, the widget or Siri · dark",
    "w": 390,
-   "x": 4230,
-   "y": 16660
+   "x": 7600,
+   "y": 14818
   },
   "BuyAdviceSuggest.dc.html": {
-   "h": 820,
+   "h": 1220,
    "is_interactive": true,
-   "title": "Buy advice — typing, nothing like it sold: names from the on-device model",
+   "title": "Buy advice — typing: names from the on-device model",
    "w": 390,
-   "x": 4700,
-   "y": 7600
+   "x": 940,
+   "y": 14818
   },
   "BuyAdviceSuggestDark.dc.html": {
-   "h": 820,
+   "h": 1220,
    "is_interactive": true,
-   "title": "Buy advice, suggested names · dark",
+   "title": "Buy advice — typing: names from the on-device model · dark",
    "w": 390,
-   "x": 9400,
-   "y": 16660
+   "x": 8540,
+   "y": 14818
   },
   "BuyAdviceTyping.dc.html": {
-   "h": 820,
+   "h": 1260,
    "is_interactive": true,
    "title": "Buy advice — typing: names sold before",
    "w": 390,
-   "x": 4230,
-   "y": 7600
+   "x": 470,
+   "y": 14818
   },
   "BuyAdviceTypingDark.dc.html": {
-   "h": 820,
+   "h": 1260,
    "is_interactive": true,
-   "title": "Buy advice, typing · dark",
+   "title": "Buy advice — typing: names sold before · dark",
    "w": 390,
-   "x": 4230,
-   "y": 18360
+   "x": 8070,
+   "y": 14818
+  },
+  "BuyAdviceUnreachable.dc.html": {
+   "h": 1480,
+   "is_interactive": true,
+   "title": "Buy advice — no price makes the target",
+   "w": 390,
+   "x": 1410,
+   "y": 14818
+  },
+  "BuyAdviceUnreachableDark.dc.html": {
+   "h": 1480,
+   "is_interactive": true,
+   "title": "Buy advice — no price makes the target · dark",
+   "w": 390,
+   "x": 9010,
+   "y": 14818
+  },
+  "BuyDetails.dc.html": {
+   "h": 1656,
+   "is_interactive": true,
+   "title": "Buy — More details open",
+   "w": 390,
+   "x": 470,
+   "y": 4700
+  },
+  "BuyDetailsDark.dc.html": {
+   "h": 1656,
+   "is_interactive": true,
+   "title": "Buy — More details open · dark",
+   "w": 390,
+   "x": 8070,
+   "y": 4700
   },
   "CardDetail.dc.html": {
-   "h": 1080,
+   "h": 1009,
    "is_interactive": true,
-   "title": "A card — Wallet › Cards and plans › Rakuten Card",
+   "title": "A card — Money › Cards › one",
    "w": 390,
-   "x": 1410,
-   "y": 2000
+   "x": 2820,
+   "y": 19827
   },
-  "CardPayment.dc.html": {
-   "h": 1140,
+  "CardDetailDark.dc.html": {
+   "h": 1009,
    "is_interactive": true,
-   "title": "Card payment — Transactions › a bank debit",
+   "title": "A card — Money › Cards › one · dark",
    "w": 390,
-   "x": 940,
-   "y": 5820
+   "x": 10420,
+   "y": 19827
   },
-  "Categories.dc.html": {
-   "h": 1000,
+  "CardSheet.dc.html": {
+   "h": 844,
    "is_interactive": true,
-   "title": "Categories — Settings, or the list › Edit",
+   "title": "Edit a card — a card › Edit card",
    "w": 390,
    "x": 3290,
-   "y": 11680
+   "y": 19827
+  },
+  "CardSheetDark.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "Edit a card — a card › Edit card · dark",
+   "w": 390,
+   "x": 10890,
+   "y": 19827
+  },
+  "Categories.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "Categories — Stock › More",
+   "w": 390,
+   "x": 4230,
+   "y": 9338
+  },
+  "CategoriesDark.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "Categories — Stock › More · dark",
+   "w": 390,
+   "x": 11830,
+   "y": 9338
   },
   "CategoryEdit.dc.html": {
-   "h": 1180,
+   "h": 844,
    "is_interactive": true,
-   "title": "Edit a category — the list › Edit, or Settings › Categories",
-   "w": 390,
-   "x": 5690,
-   "y": 4400
-  },
-  "CategoryEditDark.dc.html": {
-   "h": 1180,
-   "is_interactive": true,
-   "title": "Edit a category · dark",
-   "w": 390,
-   "x": 5640,
-   "y": 16660
-  },
-  "CategoryNew.dc.html": {
-   "h": 1060,
-   "is_interactive": true,
-   "title": "New category — the list › New category",
-   "w": 390,
-   "x": 5220,
-   "y": 4400
-  },
-  "CategoryNewDark.dc.html": {
-   "h": 1060,
-   "is_interactive": true,
-   "title": "New category · dark",
-   "w": 390,
-   "x": 5170,
-   "y": 16660
-  },
-  "CategoryPicker.dc.html": {
-   "h": 1100,
-   "is_interactive": true,
-   "title": "Choose a category — Check and save › Category, or Quick add",
-   "w": 390,
-   "x": 4750,
-   "y": 4400
-  },
-  "CategoryPickerDark.dc.html": {
-   "h": 1100,
-   "is_interactive": true,
-   "title": "Choose a category · dark",
+   "title": "Edit a category — Categories › one",
    "w": 390,
    "x": 4700,
-   "y": 16660
+   "y": 9338
+  },
+  "CategoryEditDark.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "Edit a category — Categories › one · dark",
+   "w": 390,
+   "x": 12300,
+   "y": 9338
+  },
+  "CheckAndSave.dc.html": {
+   "h": 869,
+   "is_interactive": true,
+   "title": "Check and save — after the shutter",
+   "w": 390,
+   "x": 940,
+   "y": 35600
+  },
+  "CheckAndSaveDark.dc.html": {
+   "h": 869,
+   "is_interactive": true,
+   "title": "Check and save — after the shutter · dark",
+   "w": 390,
+   "x": 8540,
+   "y": 35600
   },
   "Export.dc.html": {
-   "h": 1440,
+   "h": 1304,
    "is_interactive": true,
-   "title": "Your data — Settings · what leaves this iPhone",
+   "title": "Your data — Settings",
    "w": 390,
-   "x": 1410,
-   "y": 11680
+   "x": 4230,
+   "y": 39640
+  },
+  "ExportDark.dc.html": {
+   "h": 1304,
+   "is_interactive": true,
+   "title": "Your data — Settings · dark",
+   "w": 390,
+   "x": 11830,
+   "y": 39640
+  },
+  "FoldAddItem.dc.html": {
+   "h": 922,
+   "is_interactive": true,
+   "title": "Buy — foldable, inner screen, full screen, two columns",
+   "w": 760,
+   "x": 0,
+   "y": 6516
+  },
+  "FoldAddItemDark.dc.html": {
+   "h": 922,
+   "is_interactive": true,
+   "title": "Buy — foldable, inner screen, full screen, two columns · dark",
+   "w": 760,
+   "x": 7600,
+   "y": 6516
+  },
+  "FoldApplePay.dc.html": {
+   "h": 889,
+   "is_interactive": true,
+   "title": "Apple Pay automation — foldable, inner screen",
+   "w": 760,
+   "x": 0,
+   "y": 41104
+  },
+  "FoldApplePayDark.dc.html": {
+   "h": 889,
+   "is_interactive": true,
+   "title": "Apple Pay automation — foldable, inner screen · dark",
+   "w": 760,
+   "x": 7600,
+   "y": 41104
+  },
+  "FoldBelongingUprightItem.dc.html": {
+   "h": 1500,
+   "is_interactive": true,
+   "title": "An item — foldable, inner screen upright",
+   "w": 670,
+   "x": 2430,
+   "y": 11338
+  },
+  "FoldBelongingUprightItemDark.dc.html": {
+   "h": 1500,
+   "is_interactive": true,
+   "title": "An item — foldable, inner screen upright · dark",
+   "w": 670,
+   "x": 10030,
+   "y": 11338
   },
   "FoldBelongings.dc.html": {
-   "h": 1100,
+   "h": 1300,
    "is_interactive": true,
-   "title": "Belongings — foldable iPhone, inner screen",
+   "title": "Stock — foldable, inner screen sideways, an item open",
    "w": 760,
-   "x": 7080,
-   "y": 0
+   "x": 0,
+   "y": 11338
   },
   "FoldBelongingsDark.dc.html": {
-   "h": 1100,
+   "h": 1300,
    "is_interactive": true,
-   "title": "Belongings — foldable iPhone, inner screen · dark",
+   "title": "Stock — foldable, inner screen sideways, an item open · dark",
    "w": 760,
-   "x": 13480,
-   "y": 16660
+   "x": 7600,
+   "y": 11338
   },
-  "FoldBudget.dc.html": {
-   "h": 1100,
+  "FoldBelongingsOverview.dc.html": {
+   "h": 885,
    "is_interactive": true,
-   "title": "Plan — foldable iPhone, inner screen",
+   "title": "Stock — foldable, inner screen sideways, nothing open",
    "w": 760,
-   "x": 15160,
-   "y": 0
+   "x": 840,
+   "y": 11338
+  },
+  "FoldBelongingsOverviewDark.dc.html": {
+   "h": 885,
+   "is_interactive": true,
+   "title": "Stock — foldable, inner screen sideways, nothing open · dark",
+   "w": 760,
+   "x": 8440,
+   "y": 11338
+  },
+  "FoldBelongingsUpright.dc.html": {
+   "h": 1000,
+   "is_interactive": true,
+   "title": "Stock — foldable, inner screen upright",
+   "w": 670,
+   "x": 1680,
+   "y": 11338
+  },
+  "FoldBelongingsUprightDark.dc.html": {
+   "h": 1000,
+   "is_interactive": true,
+   "title": "Stock — foldable, inner screen upright · dark",
+   "w": 670,
+   "x": 9280,
+   "y": 11338
   },
   "FoldBuyAdvice.dc.html": {
-   "h": 1100,
+   "h": 1179,
    "is_interactive": true,
-   "title": "BuyAdvice — foldable iPhone, inner screen",
+   "title": "Buy advice — foldable, inner screen sideways",
    "w": 760,
-   "x": 9100,
-   "y": 0
+   "x": 0,
+   "y": 16748
   },
   "FoldBuyAdviceDark.dc.html": {
-   "h": 1100,
+   "h": 1179,
    "is_interactive": true,
-   "title": "BuyAdvice — foldable iPhone, inner screen · dark",
+   "title": "Buy advice — foldable, inner screen sideways · dark",
    "w": 760,
-   "x": 15500,
-   "y": 16660
+   "x": 7600,
+   "y": 16748
+  },
+  "FoldCard.dc.html": {
+   "h": 1034,
+   "is_interactive": true,
+   "title": "A card — foldable, inner screen sideways",
+   "w": 760,
+   "x": 2430,
+   "y": 21889
+  },
+  "FoldCardDark.dc.html": {
+   "h": 1034,
+   "is_interactive": true,
+   "title": "A card — foldable, inner screen sideways · dark",
+   "w": 760,
+   "x": 10030,
+   "y": 21889
+  },
+  "FoldCardEarlier.dc.html": {
+   "h": 1034,
+   "is_interactive": true,
+   "title": "A card, an earlier cycle — foldable, inner screen sideways",
+   "w": 760,
+   "x": 3270,
+   "y": 21889
+  },
+  "FoldCardEarlierDark.dc.html": {
+   "h": 1034,
+   "is_interactive": true,
+   "title": "A card, an earlier cycle — foldable, inner screen sideways · dark",
+   "w": 760,
+   "x": 10870,
+   "y": 21889
+  },
+  "FoldHomeUpright.dc.html": {
+   "h": 1290,
+   "is_interactive": true,
+   "title": "Home — foldable, inner screen upright (one column)",
+   "w": 670,
+   "x": 840,
+   "y": 1510
+  },
+  "FoldHomeUprightDark.dc.html": {
+   "h": 1290,
+   "is_interactive": true,
+   "title": "Home — foldable, inner screen upright (one column) · dark",
+   "w": 670,
+   "x": 8440,
+   "y": 1510
+  },
+  "FoldImport.dc.html": {
+   "h": 652,
+   "is_interactive": true,
+   "title": "Import — foldable, inner screen, two columns",
+   "w": 760,
+   "x": 3180,
+   "y": 11338
+  },
+  "FoldImportDark.dc.html": {
+   "h": 652,
+   "is_interactive": true,
+   "title": "Import — foldable, inner screen, two columns · dark",
+   "w": 760,
+   "x": 10780,
+   "y": 11338
+  },
+  "FoldImportPreview.dc.html": {
+   "h": 1190,
+   "is_interactive": true,
+   "title": "Import, pasted — foldable, inner screen, two columns",
+   "w": 760,
+   "x": 4020,
+   "y": 11338
+  },
+  "FoldImportPreviewDark.dc.html": {
+   "h": 1190,
+   "is_interactive": true,
+   "title": "Import, pasted — foldable, inner screen, two columns · dark",
+   "w": 760,
+   "x": 11620,
+   "y": 11338
+  },
+  "FoldImportStatement.dc.html": {
+   "h": 1108,
+   "is_interactive": true,
+   "title": "Import a statement — foldable, inner screen",
+   "w": 760,
+   "x": 4020,
+   "y": 26832
+  },
+  "FoldImportStatementDark.dc.html": {
+   "h": 1108,
+   "is_interactive": true,
+   "title": "Import a statement — foldable, inner screen · dark",
+   "w": 760,
+   "x": 11620,
+   "y": 26832
   },
   "FoldInner.dc.html": {
-   "h": 1000,
+   "h": 844,
    "is_interactive": true,
-   "title": "Home — foldable iPhone, inner screen (two columns)",
+   "title": "Home — foldable, inner screen sideways (two columns)",
    "w": 760,
-   "x": 1810,
-   "y": 0
+   "x": 0,
+   "y": 1510
   },
   "FoldInnerDark.dc.html": {
-   "h": 1000,
+   "h": 844,
    "is_interactive": true,
-   "title": "Home — foldable iPhone, inner screen (two columns) · dark",
+   "title": "Home — foldable, inner screen sideways (two columns) · dark",
    "w": 760,
-   "x": 10230,
-   "y": 16660
+   "x": 7600,
+   "y": 1510
+  },
+  "FoldItemSheet.dc.html": {
+   "h": 1108,
+   "is_interactive": true,
+   "title": "Put it in Stock — foldable, inner screen, two columns",
+   "w": 760,
+   "x": 3180,
+   "y": 26832
+  },
+  "FoldItemSheetDark.dc.html": {
+   "h": 1108,
+   "is_interactive": true,
+   "title": "Put it in Stock — foldable, inner screen, two columns · dark",
+   "w": 760,
+   "x": 10780,
+   "y": 26832
   },
   "FoldNetWorth.dc.html": {
-   "h": 1100,
+   "h": 760,
    "is_interactive": true,
-   "title": "NetWorth — foldable iPhone, inner screen",
+   "title": "Net worth — foldable, inner screen sideways",
    "w": 760,
-   "x": 17180,
-   "y": 0
+   "x": 4860,
+   "y": 21889
   },
   "FoldNetWorthDark.dc.html": {
-   "h": 1100,
+   "h": 760,
    "is_interactive": true,
-   "title": "NetWorth — foldable iPhone, inner screen · dark",
+   "title": "Net worth — foldable, inner screen sideways · dark",
    "w": 760,
-   "x": 21560,
-   "y": 16660
+   "x": 12460,
+   "y": 21889
+  },
+  "FoldNetWorthUpright.dc.html": {
+   "h": 1322,
+   "is_interactive": true,
+   "title": "Net worth — foldable, inner screen upright",
+   "w": 670,
+   "x": 5700,
+   "y": 21889
+  },
+  "FoldNetWorthUprightDark.dc.html": {
+   "h": 1322,
+   "is_interactive": true,
+   "title": "Net worth — foldable, inner screen upright · dark",
+   "w": 670,
+   "x": 13300,
+   "y": 21889
   },
   "FoldOuter.dc.html": {
-   "h": 1540,
+   "h": 1350,
    "is_interactive": true,
-   "title": "Home — foldable iPhone, outer screen (narrow, one column)",
+   "title": "Home — foldable, outer screen (narrow, one column)",
    "w": 360,
-   "x": 1410,
+   "x": 2820,
    "y": 0
   },
   "FoldOuterDark.dc.html": {
-   "h": 1540,
+   "h": 1350,
    "is_interactive": true,
-   "title": "Home — foldable iPhone, outer screen (narrow, one column) · dark",
+   "title": "Home — foldable, outer screen (narrow, one column) · dark",
    "w": 360,
-   "x": 9830,
-   "y": 16660
+   "x": 10420,
+   "y": 0
+  },
+  "FoldProfit.dc.html": {
+   "h": 861,
+   "is_interactive": true,
+   "title": "Reports · Profit — foldable, inner screen sideways",
+   "w": 760,
+   "x": 0,
+   "y": 32189
+  },
+  "FoldProfitDark.dc.html": {
+   "h": 861,
+   "is_interactive": true,
+   "title": "Reports · Profit — foldable, inner screen sideways · dark",
+   "w": 760,
+   "x": 7600,
+   "y": 32189
+  },
+  "FoldProfitUpright.dc.html": {
+   "h": 1344,
+   "is_interactive": true,
+   "title": "Reports · Profit — foldable, inner screen upright",
+   "w": 670,
+   "x": 840,
+   "y": 32189
+  },
+  "FoldProfitUprightDark.dc.html": {
+   "h": 1344,
+   "is_interactive": true,
+   "title": "Reports · Profit — foldable, inner screen upright · dark",
+   "w": 670,
+   "x": 8440,
+   "y": 32189
+  },
+  "FoldRecurringCalendarUpright.dc.html": {
+   "h": 1573,
+   "is_interactive": true,
+   "title": "Money · Fixed costs as a calendar — foldable, inner screen upright",
+   "w": 670,
+   "x": 4110,
+   "y": 21889
+  },
+  "FoldRecurringCalendarUprightDark.dc.html": {
+   "h": 1573,
+   "is_interactive": true,
+   "title": "Money · Fixed costs as a calendar — foldable, inner screen upright · dark",
+   "w": 670,
+   "x": 11710,
+   "y": 21889
+  },
+  "FoldScan.dc.html": {
+   "h": 1000,
+   "is_interactive": true,
+   "title": "Scan — foldable, inner screen",
+   "w": 760,
+   "x": 0,
+   "y": 36740
+  },
+  "FoldSell.dc.html": {
+   "h": 760,
+   "is_interactive": true,
+   "title": "Sell — foldable, inner screen, full screen, two columns",
+   "w": 760,
+   "x": 840,
+   "y": 6516
+  },
+  "FoldSellDark.dc.html": {
+   "h": 760,
+   "is_interactive": true,
+   "title": "Sell — foldable, inner screen, full screen, two columns · dark",
+   "w": 760,
+   "x": 8440,
+   "y": 6516
+  },
+  "FoldSettings.dc.html": {
+   "h": 1020,
+   "is_interactive": true,
+   "title": "Settings — foldable, inner screen sideways",
+   "w": 760,
+   "x": 840,
+   "y": 41104
+  },
+  "FoldSettingsDark.dc.html": {
+   "h": 1020,
+   "is_interactive": true,
+   "title": "Settings — foldable, inner screen sideways · dark",
+   "w": 760,
+   "x": 8440,
+   "y": 41104
+  },
+  "FoldSettingsUpright.dc.html": {
+   "h": 1034,
+   "is_interactive": true,
+   "title": "Settings — foldable, inner screen upright",
+   "w": 670,
+   "x": 1680,
+   "y": 41104
+  },
+  "FoldSettingsUprightDark.dc.html": {
+   "h": 1034,
+   "is_interactive": true,
+   "title": "Settings — foldable, inner screen upright · dark",
+   "w": 670,
+   "x": 9280,
+   "y": 41104
   },
   "FoldSpending.dc.html": {
-   "h": 1100,
+   "h": 1057,
    "is_interactive": true,
-   "title": "Spending — foldable iPhone, inner screen",
+   "title": "Reports · Expenses — foldable, inner screen sideways",
    "w": 760,
-   "x": 13140,
-   "y": 0
+   "x": 1590,
+   "y": 32189
   },
   "FoldSpendingDark.dc.html": {
-   "h": 1100,
+   "h": 1057,
    "is_interactive": true,
-   "title": "Spending — foldable iPhone, inner screen · dark",
+   "title": "Reports · Expenses — foldable, inner screen sideways · dark",
    "w": 760,
-   "x": 19540,
-   "y": 16660
+   "x": 9190,
+   "y": 32189
+  },
+  "FoldSpendingUpright.dc.html": {
+   "h": 1511,
+   "is_interactive": true,
+   "title": "Reports · Expenses — foldable, inner screen upright",
+   "w": 670,
+   "x": 2430,
+   "y": 32189
+  },
+  "FoldSpendingUprightDark.dc.html": {
+   "h": 1511,
+   "is_interactive": true,
+   "title": "Reports · Expenses — foldable, inner screen upright · dark",
+   "w": 670,
+   "x": 10030,
+   "y": 32189
+  },
+  "FoldTransactionUprightEditor.dc.html": {
+   "h": 952,
+   "is_interactive": true,
+   "title": "A transaction — foldable, inner screen upright",
+   "w": 670,
+   "x": 2430,
+   "y": 26832
+  },
+  "FoldTransactionUprightEditorDark.dc.html": {
+   "h": 952,
+   "is_interactive": true,
+   "title": "A transaction — foldable, inner screen upright · dark",
+   "w": 670,
+   "x": 10030,
+   "y": 26832
   },
   "FoldTransactions.dc.html": {
-   "h": 1100,
+   "h": 1108,
    "is_interactive": true,
-   "title": "Transactions — foldable iPhone, inner screen",
+   "title": "Money · Transactions — foldable, inner screen sideways, a row open",
    "w": 760,
-   "x": 11120,
-   "y": 0
+   "x": 0,
+   "y": 26832
   },
   "FoldTransactionsDark.dc.html": {
-   "h": 1100,
+   "h": 1108,
    "is_interactive": true,
-   "title": "Transactions — foldable iPhone, inner screen · dark",
+   "title": "Money · Transactions — foldable, inner screen sideways, a row open · dark",
    "w": 760,
-   "x": 17520,
-   "y": 16660
+   "x": 7600,
+   "y": 26832
+  },
+  "FoldTransactionsOverview.dc.html": {
+   "h": 1108,
+   "is_interactive": true,
+   "title": "Money · Transactions — foldable, inner screen sideways, no row open",
+   "w": 760,
+   "x": 840,
+   "y": 26832
+  },
+  "FoldTransactionsOverviewDark.dc.html": {
+   "h": 1108,
+   "is_interactive": true,
+   "title": "Money · Transactions — foldable, inner screen sideways, no row open · dark",
+   "w": 760,
+   "x": 8440,
+   "y": 26832
+  },
+  "FoldTransactionsUpright.dc.html": {
+   "h": 1110,
+   "is_interactive": true,
+   "title": "Money · Transactions — foldable, inner screen upright",
+   "w": 670,
+   "x": 1680,
+   "y": 26832
+  },
+  "FoldTransactionsUprightDark.dc.html": {
+   "h": 1110,
+   "is_interactive": true,
+   "title": "Money · Transactions — foldable, inner screen upright · dark",
+   "w": 670,
+   "x": 9280,
+   "y": 26832
   },
   "FoldWallet.dc.html": {
-   "h": 1100,
+   "h": 1124,
    "is_interactive": true,
-   "title": "Wallet — foldable iPhone, inner screen",
+   "title": "Money · Accounts — foldable, inner screen sideways",
    "w": 760,
-   "x": 5060,
-   "y": 0
+   "x": 0,
+   "y": 21889
+  },
+  "FoldWalletDark.dc.html": {
+   "h": 1124,
+   "is_interactive": true,
+   "title": "Money · Accounts — foldable, inner screen sideways · dark",
+   "w": 760,
+   "x": 7600,
+   "y": 21889
+  },
+  "FoldWalletDetail.dc.html": {
+   "h": 883,
+   "is_interactive": true,
+   "title": "An account — foldable, inner screen sideways",
+   "w": 760,
+   "x": 1590,
+   "y": 21889
+  },
+  "FoldWalletDetailDark.dc.html": {
+   "h": 883,
+   "is_interactive": true,
+   "title": "An account — foldable, inner screen sideways · dark",
+   "w": 760,
+   "x": 9190,
+   "y": 21889
+  },
+  "FoldWalletUpright.dc.html": {
+   "h": 1324,
+   "is_interactive": true,
+   "title": "Money · Accounts — foldable, inner screen upright",
+   "w": 670,
+   "x": 840,
+   "y": 21889
+  },
+  "FoldWalletUprightDark.dc.html": {
+   "h": 1324,
+   "is_interactive": true,
+   "title": "Money · Accounts — foldable, inner screen upright · dark",
+   "w": 670,
+   "x": 8440,
+   "y": 21889
   },
   "Foundations.dc.html": {
-   "h": 900,
+   "h": 1300,
+   "is_interactive": true,
    "title": "Foundations",
    "w": 880,
-   "x": 1840,
-   "y": 15340
+   "x": 2240,
+   "y": 45308
   },
   "FoundationsDark.dc.html": {
-   "h": 900,
+   "h": 1300,
+   "is_interactive": true,
    "title": "Foundations · dark",
    "w": 880,
-   "x": 2800,
-   "y": 15340
-  },
-  "Goals.dc.html": {
-   "h": 1040,
-   "is_interactive": true,
-   "title": "Plan tab · Goals",
-   "w": 390,
-   "x": 470,
-   "y": 9720
+   "x": 9840,
+   "y": 45308
   },
   "HomeCardsShort.dc.html": {
-   "h": 1340,
+   "h": 880,
    "is_interactive": true,
-   "title": "Home › To pay on cards — when they can’t be paid",
+   "title": "Home › Cards to pay — when they can’t be paid",
    "w": 390,
-   "x": 18020,
+   "x": 940,
    "y": 0
   },
   "HomeCardsShortDark.dc.html": {
-   "h": 1340,
+   "h": 880,
    "is_interactive": true,
-   "title": "Home › To pay on cards, can’t be paid · dark",
+   "title": "Home › Cards to pay — when they can’t be paid · dark",
    "w": 390,
-   "x": 22400,
-   "y": 16660
+   "x": 8540,
+   "y": 0
+  },
+  "HomeEmpty.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "Home on a fresh book — Start here",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "HomeEmptyDark.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "Home on a fresh book — Start here · dark",
+   "w": 390,
+   "x": 8070,
+   "y": 0
   },
   "Household.dc.html": {
-   "h": 900,
+   "h": 1013,
    "is_interactive": true,
-   "title": "Household — Settings · one book, both see and change all of it",
-   "w": 390,
-   "x": 1880,
-   "y": 11680
-  },
-  "HouseholdInvite.dc.html": {
-   "h": 760,
-   "is_interactive": true,
-   "title": "Invite — Household › Invite by message (iOS sharing sheet)",
-   "w": 390,
-   "x": 4230,
-   "y": 11680
-  },
-  "HouseholdJoin.dc.html": {
-   "h": 900,
-   "is_interactive": true,
-   "title": "Join — on the partner’s iPhone, after the link",
-   "w": 390,
-   "x": 4700,
-   "y": 11680
-  },
-  "ImportItems.dc.html": {
-   "h": 1180,
-   "is_interactive": true,
-   "title": "Import 1 · Source — Belongings › Import",
-   "w": 390,
-   "x": 2820,
-   "y": 7600
-  },
-  "ImportItemsDark.dc.html": {
-   "h": 1180,
-   "is_interactive": true,
-   "title": "Import 1 · Source · dark",
-   "w": 390,
-   "x": 7520,
-   "y": 16660
-  },
-  "ImportMap.dc.html": {
-   "h": 1000,
-   "is_interactive": true,
-   "title": "Import 2 · Columns — matched for you, change any that are wrong",
-   "w": 390,
-   "x": 3290,
-   "y": 7600
-  },
-  "ImportMapDark.dc.html": {
-   "h": 1000,
-   "is_interactive": true,
-   "title": "Import 2 · Columns · dark",
-   "w": 390,
-   "x": 7990,
-   "y": 16660
-  },
-  "ImportPreview.dc.html": {
-   "h": 900,
-   "is_interactive": true,
-   "title": "Import 3 · Check",
+   "title": "Household — Settings",
    "w": 390,
    "x": 3760,
-   "y": 7600
+   "y": 39640
+  },
+  "HouseholdDark.dc.html": {
+   "h": 1013,
+   "is_interactive": true,
+   "title": "Household — Settings · dark",
+   "w": 390,
+   "x": 11360,
+   "y": 39640
+  },
+  "ImportItems.dc.html": {
+   "h": 850,
+   "is_interactive": true,
+   "title": "Import — Stock › More",
+   "w": 390,
+   "x": 5170,
+   "y": 9338
+  },
+  "ImportItemsDark.dc.html": {
+   "h": 850,
+   "is_interactive": true,
+   "title": "Import — Stock › More · dark",
+   "w": 390,
+   "x": 12770,
+   "y": 9338
+  },
+  "ImportPreview.dc.html": {
+   "h": 1840,
+   "is_interactive": true,
+   "title": "Import, after a paste — what each row does",
+   "w": 390,
+   "x": 5640,
+   "y": 9338
   },
   "ImportPreviewDark.dc.html": {
-   "h": 900,
+   "h": 1840,
    "is_interactive": true,
-   "title": "Import 3 · Check · dark",
+   "title": "Import, after a paste — what each row does · dark",
    "w": 390,
-   "x": 8460,
-   "y": 16660
+   "x": 13240,
+   "y": 9338
   },
   "ImportStatement.dc.html": {
-   "h": 1160,
+   "h": 1200,
    "is_interactive": true,
    "title": "Import a statement — Transactions › file icon",
    "w": 390,
-   "x": 1410,
-   "y": 5820
-  },
-  "Investments.dc.html": {
-   "h": 1500,
-   "is_interactive": true,
-   "title": "Investments — Wallet",
-   "w": 390,
    "x": 2820,
-   "y": 2000
+   "y": 25362
+  },
+  "ImportStatementDark.dc.html": {
+   "h": 1200,
+   "is_interactive": true,
+   "title": "Import a statement — Transactions › file icon · dark",
+   "w": 390,
+   "x": 10420,
+   "y": 25362
   },
   "Main.dc.html": {
-   "h": 1500,
+   "h": 1300,
    "is_interactive": true,
    "title": "Home",
    "w": 390,
@@ -633,801 +1155,1124 @@
    "y": 0
   },
   "MainDark.dc.html": {
-   "h": 1500,
+   "h": 1300,
    "is_interactive": true,
    "title": "Home · dark",
    "w": 390,
-   "x": 0,
-   "y": 16660
+   "x": 7600,
+   "y": 0
   },
-  "MultiCurrency.dc.html": {
-   "h": 1000,
+  "MakeBelonging.dc.html": {
+   "h": 750,
    "is_interactive": true,
-   "title": "Another currency — Quick add while abroad",
+   "title": "Put it in Stock — a transaction › Put it in Stock",
    "w": 390,
    "x": 1880,
-   "y": 4400
+   "y": 25362
+  },
+  "MakeBelongingDark.dc.html": {
+   "h": 750,
+   "is_interactive": true,
+   "title": "Put it in Stock — a transaction › Put it in Stock · dark",
+   "w": 390,
+   "x": 9480,
+   "y": 25362
+  },
+  "MultiCurrency.dc.html": {
+   "h": 930,
+   "is_interactive": true,
+   "title": "A spend in another currency — rate typed or looked up",
+   "w": 390,
+   "x": 1410,
+   "y": 25362
+  },
+  "MultiCurrencyDark.dc.html": {
+   "h": 930,
+   "is_interactive": true,
+   "title": "A spend in another currency — rate typed or looked up · dark",
+   "w": 390,
+   "x": 9010,
+   "y": 25362
   },
   "NearbyAdd.dc.html": {
    "h": 844,
    "is_interactive": true,
-   "title": "Quick add — Home › Type it, or the place card",
+   "title": "Add a spend where you are",
    "w": 390,
-   "x": 1410,
-   "y": 4400
+   "x": 3760,
+   "y": 35600
   },
   "NearbyAddDark.dc.html": {
    "h": 844,
    "is_interactive": true,
-   "title": "Quick add where you are · dark",
+   "title": "Add a spend where you are · dark",
    "w": 390,
-   "x": 1410,
-   "y": 16660
+   "x": 11360,
+   "y": 35600
   },
   "NetWorth.dc.html": {
-   "h": 1200,
+   "h": 1282,
    "is_interactive": true,
-   "title": "Net worth detail — Wallet › chart",
+   "title": "Net worth — Money › Accounts › Net worth",
    "w": 390,
-   "x": 470,
-   "y": 2000
+   "x": 5170,
+   "y": 19827
   },
   "NetWorthDark.dc.html": {
-   "h": 1200,
+   "h": 1282,
    "is_interactive": true,
-   "title": "Net worth · dark",
+   "title": "Net worth — Money › Accounts › Net worth · dark",
    "w": 390,
-   "x": 2820,
-   "y": 16660
+   "x": 12770,
+   "y": 19827
   },
   "Notifications.dc.html": {
-   "h": 1100,
+   "h": 1000,
    "is_interactive": true,
    "title": "Notifications — Settings",
    "w": 390,
-   "x": 940,
-   "y": 11680
+   "x": 1410,
+   "y": 44038
   },
-  "People.dc.html": {
+  "NotificationsDark.dc.html": {
    "h": 1000,
    "is_interactive": true,
-   "title": "People — Wallet",
+   "title": "Notifications — Settings · dark",
    "w": 390,
-   "x": 3290,
-   "y": 2000
+   "x": 9010,
+   "y": 44038
   },
   "Pipeline.dc.html": {
    "h": 900,
+   "is_interactive": true,
    "title": "Offline capture pipeline",
    "w": 1760,
-   "x": 0,
-   "y": 15340
-  },
-  "Pro.dc.html": {
-   "h": 1100,
-   "is_interactive": true,
-   "title": "Mochi Pro — Settings › Mochi Pro",
-   "w": 390,
-   "x": 5170,
-   "y": 11680
+   "x": 3200,
+   "y": 45308
   },
   "Profit.dc.html": {
-   "h": 1720,
+   "h": 1312,
    "is_interactive": true,
-   "title": "Profit — Belongings or Home › Profit this month",
+   "title": "Reports · Profit of a month",
    "w": 390,
-   "x": 5170,
-   "y": 7600
+   "x": 0,
+   "y": 29842
   },
   "ProfitDark.dc.html": {
-   "h": 1720,
+   "h": 1312,
    "is_interactive": true,
-   "title": "Profit · dark",
+   "title": "Reports · Profit of a month · dark",
    "w": 390,
-   "x": 8930,
-   "y": 16660
+   "x": 7600,
+   "y": 29842
   },
-  "RecurringCalendar.dc.html": {
-   "h": 1300,
+  "ProfitYear.dc.html": {
+   "h": 2187,
    "is_interactive": true,
-   "title": "Plan tab · Recurring as a calendar",
-   "w": 390,
-   "x": 1410,
-   "y": 9720
-  },
-  "Review.dc.html": {
-   "h": 1000,
-   "is_interactive": true,
-   "title": "Check and save — straight after the shutter, filled as the photo is read",
+   "title": "Reports · Profit of a year",
    "w": 390,
    "x": 470,
-   "y": 4400
+   "y": 29842
+  },
+  "ProfitYearDark.dc.html": {
+   "h": 2187,
+   "is_interactive": true,
+   "title": "Reports · Profit of a year · dark",
+   "w": 390,
+   "x": 8070,
+   "y": 29842
+  },
+  "RecurringCalendar.dc.html": {
+   "h": 1634,
+   "is_interactive": true,
+   "title": "Money · Fixed costs as a calendar",
+   "w": 390,
+   "x": 1880,
+   "y": 19827
+  },
+  "RecurringCalendarDark.dc.html": {
+   "h": 1634,
+   "is_interactive": true,
+   "title": "Money · Fixed costs as a calendar · dark",
+   "w": 390,
+   "x": 9480,
+   "y": 19827
   },
   "ReviewCut.dc.html": {
-   "h": 1000,
+   "h": 889,
    "is_interactive": true,
    "title": "Receipt cut off — no total in the photo",
    "w": 390,
-   "x": 2820,
-   "y": 4400
+   "x": 2350,
+   "y": 35600
   },
-  "ReviewDark.dc.html": {
-   "h": 1000,
+  "ReviewCutDark.dc.html": {
+   "h": 889,
    "is_interactive": true,
-   "title": "Check and save · dark",
+   "title": "Receipt cut off — no total in the photo · dark",
    "w": 390,
-   "x": 470,
-   "y": 16660
+   "x": 9950,
+   "y": 35600
   },
   "ReviewForeign.dc.html": {
-   "h": 1100,
+   "h": 844,
    "is_interactive": true,
-   "title": "Receipt in another currency — read from ₫ on the paper",
+   "title": "Receipt in another currency — ₫ on the paper",
    "w": 390,
-   "x": 3760,
-   "y": 4400
+   "x": 2820,
+   "y": 35600
+  },
+  "ReviewForeignDark.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "Receipt in another currency — ₫ on the paper · dark",
+   "w": 390,
+   "x": 10420,
+   "y": 35600
   },
   "ReviewForeignUSD.dc.html": {
-   "h": 1100,
+   "h": 844,
    "is_interactive": true,
    "title": "Receipt in dollars — the total keeps its cents",
    "w": 390,
-   "x": 4230,
-   "y": 4400
+   "x": 3290,
+   "y": 35600
+  },
+  "ReviewForeignUSDDark.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "Receipt in dollars — the total keeps its cents · dark",
+   "w": 390,
+   "x": 10890,
+   "y": 35600
   },
   "ReviewItem.dc.html": {
-   "h": 1000,
-   "is_interactive": true,
-   "title": "Receipt with a belonging — after a scan",
-   "w": 390,
-   "x": 940,
-   "y": 4400
-  },
-  "ReviewItemDark.dc.html": {
-   "h": 1000,
-   "is_interactive": true,
-   "title": "Receipt with a belonging · dark",
-   "w": 390,
-   "x": 940,
-   "y": 16660
-  },
-  "ReviewReading.dc.html": {
-   "h": 1000,
-   "is_interactive": true,
-   "title": "Check and save — a photo picked from Photos, still being read",
-   "w": 390,
-   "x": 2350,
-   "y": 4400
-  },
-  "Rules.dc.html": {
    "h": 980,
    "is_interactive": true,
-   "title": "Auto-fill — Settings · what Mochi fills in when you add a spend",
+   "title": "Check and save — a receipt with something for stock",
    "w": 390,
-   "x": 470,
-   "y": 11680
+   "x": 1410,
+   "y": 35600
+  },
+  "ReviewItemDark.dc.html": {
+   "h": 980,
+   "is_interactive": true,
+   "title": "Check and save — a receipt with something for stock · dark",
+   "w": 390,
+   "x": 9010,
+   "y": 35600
+  },
+  "ReviewReading.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "Check and save — a photo still being read",
+   "w": 390,
+   "x": 1880,
+   "y": 35600
+  },
+  "ReviewReadingDark.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "Check and save — a photo still being read · dark",
+   "w": 390,
+   "x": 9480,
+   "y": 35600
+  },
+  "Rules.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "title": "Rules — Settings",
+   "w": 390,
+   "x": 0,
+   "y": 39640
+  },
+  "RulesDark.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "title": "Rules — Settings · dark",
+   "w": 390,
+   "x": 7600,
+   "y": 39640
+  },
+  "SaleRefund.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "Give some money back — a sold item › More",
+   "w": 390,
+   "x": 3760,
+   "y": 9338
+  },
+  "SaleRefundDark.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "Give some money back — a sold item › More · dark",
+   "w": 390,
+   "x": 11360,
+   "y": 9338
+  },
+  "SaleReturn.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "Buyer returned it — a sold item › More",
+   "w": 390,
+   "x": 3290,
+   "y": 9338
+  },
+  "SaleReturnDark.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "Buyer returned it — a sold item › More · dark",
+   "w": 390,
+   "x": 10890,
+   "y": 9338
   },
   "Scan.dc.html": {
    "h": 844,
    "is_interactive": true,
-   "title": "Scan — Home › Scan receipt, Transactions › scan icon, or the widget",
+   "title": "Scan — + › Scan a receipt, Transactions, or the widget",
    "w": 390,
    "x": 0,
-   "y": 4400
+   "y": 35600
   },
   "ScanRest.dc.html": {
    "h": 844,
    "is_interactive": true,
    "title": "Scan the rest — joined to the part already read",
    "w": 390,
-   "x": 3290,
-   "y": 4400
+   "x": 470,
+   "y": 35600
+  },
+  "SellForm.dc.html": {
+   "h": 897,
+   "is_interactive": true,
+   "title": "Sell — the form, filled",
+   "w": 390,
+   "x": 1410,
+   "y": 4700
+  },
+  "SellFormDark.dc.html": {
+   "h": 897,
+   "is_interactive": true,
+   "title": "Sell — the form, filled · dark",
+   "w": 390,
+   "x": 9010,
+   "y": 4700
+  },
+  "SellPick.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "Sell — picking the item",
+   "w": 390,
+   "x": 940,
+   "y": 4700
+  },
+  "SellPickDark.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "Sell — picking the item · dark",
+   "w": 390,
+   "x": 8540,
+   "y": 4700
   },
   "Settings.dc.html": {
-   "h": 2000,
+   "h": 1045,
    "is_interactive": true,
    "title": "Settings — the gear on Home",
    "w": 390,
-   "x": 0,
-   "y": 11680
+   "x": 2350,
+   "y": 39640
   },
-  "SettingsHomeCounts.dc.html": {
-   "h": 844,
+  "SettingsDark.dc.html": {
+   "h": 1045,
    "is_interactive": true,
-   "title": "Settings — What Home counts",
+   "title": "Settings — the gear on Home · dark",
    "w": 390,
-   "x": 7990,
-   "y": 11680
+   "x": 9950,
+   "y": 39640
   },
-  "ShareStatement.dc.html": {
-   "h": 844,
+  "SettingsSelling.dc.html": {
+   "h": 856,
    "is_interactive": true,
-   "title": "Share a statement — from the bank, card or PayPay app › Mochi",
-   "w": 390,
-   "x": 3760,
-   "y": 5820
-  },
-  "Siri.dc.html": {
-   "h": 860,
-   "title": "Siri and Shortcuts",
-   "w": 1200,
-   "x": 960,
-   "y": 14060
-  },
-  "Spending.dc.html": {
-   "h": 1440,
-   "is_interactive": true,
-   "title": "Spending — Transactions › Spending",
-   "w": 390,
-   "x": 470,
-   "y": 5820
-  },
-  "SpendingColumns.dc.html": {
-   "h": 1440,
-   "is_interactive": true,
-   "title": "Spending in columns — Spending › Columns",
+   "title": "Orders and costs — Settings",
    "w": 390,
    "x": 2820,
-   "y": 5820
+   "y": 39640
   },
-  "SpendingColumnsDark.dc.html": {
-   "h": 1440,
+  "SettingsSellingDark.dc.html": {
+   "h": 856,
    "is_interactive": true,
-   "title": "Spending in columns · dark",
+   "title": "Orders and costs — Settings · dark",
    "w": 390,
-   "x": 6110,
-   "y": 16660
-  },
-  "SpendingDark.dc.html": {
-   "h": 1440,
-   "is_interactive": true,
-   "title": "Spending · dark",
-   "w": 390,
-   "x": 2350,
-   "y": 16660
-  },
-  "SpendingFlow.dc.html": {
-   "h": 1440,
-   "is_interactive": true,
-   "title": "Spending as a flow — Spending › Flow",
-   "w": 390,
-   "x": 3290,
-   "y": 5820
-  },
-  "SpendingFlowDark.dc.html": {
-   "h": 1440,
-   "is_interactive": true,
-   "title": "Spending as a flow · dark",
-   "w": 390,
-   "x": 6580,
-   "y": 16660
-  },
-  "SplitBill.dc.html": {
-   "h": 1040,
-   "is_interactive": true,
-   "title": "Split a bill — Transactions › a transaction › Split",
-   "w": 390,
-   "x": 1880,
-   "y": 5820
-  },
-  "Subscriptions.dc.html": {
-   "h": 1500,
-   "is_interactive": true,
-   "title": "Plan tab · Recurring — every fixed item, Monarch-style",
-   "w": 390,
-   "x": 940,
-   "y": 9720
-  },
-  "Transactions.dc.html": {
-   "h": 1000,
-   "is_interactive": true,
-   "title": "Transactions",
-   "w": 390,
-   "x": 0,
-   "y": 5820
-  },
-  "TransactionsDark.dc.html": {
-   "h": 1000,
-   "is_interactive": true,
-   "title": "Transactions · dark",
-   "w": 390,
-   "x": 1880,
-   "y": 16660
-  },
-  "Transfer.dc.html": {
-   "h": 980,
-   "is_interactive": true,
-   "title": "Move money — Home › Move, when one account is short",
-   "w": 390,
-   "x": 470,
-   "y": 0
-  },
-  "Wallet.dc.html": {
-   "h": 1320,
-   "is_interactive": true,
-   "title": "Wallet · Accounts — cash, marketplace balances, points",
-   "w": 390,
-   "x": 0,
-   "y": 2000
-  },
-  "WalletCards.dc.html": {
-   "h": 1220,
-   "is_interactive": true,
-   "title": "Wallet · Cards and plans",
-   "w": 390,
-   "x": 4230,
-   "y": 2000
-  },
-  "WalletEmpty.dc.html": {
-   "h": 960,
-   "is_interactive": true,
-   "title": "Wallet on a fresh install — nothing added yet",
-   "w": 390,
-   "x": 5170,
-   "y": 2000
-  },
-  "WalletInvested.dc.html": {
-   "h": 1040,
-   "is_interactive": true,
-   "title": "Wallet · Invested — investments and money lent",
-   "w": 390,
-   "x": 4700,
-   "y": 2000
-  },
-  "Warranty.dc.html": {
-   "h": 1000,
-   "is_interactive": true,
-   "title": "Warranties — Belongings, or Settings",
-   "w": 390,
-   "x": 940,
-   "y": 7600
-  },
-  "WeeklyCheckin.dc.html": {
-   "h": 1000,
-   "is_interactive": true,
-   "title": "Weekly check-in — Sunday notification, or Home › 3 to review",
-   "w": 390,
-   "x": 2350,
-   "y": 5820
-  },
-  "Widgets.dc.html": {
-   "h": 1020,
-   "title": "Widgets",
-   "w": 880,
-   "x": 0,
-   "y": 14060
-  },
-  "iPadBelongings.dc.html": {
-   "h": 1000,
-   "is_interactive": true,
-   "title": "Belongings — iPad · list and the one opened",
-   "w": 1180,
-   "x": 5860,
-   "y": 0
-  },
-  "iPadBelongingsDark.dc.html": {
-   "h": 1000,
-   "is_interactive": true,
-   "title": "Belongings — iPad · list and the one opened · dark",
-   "w": 1180,
-   "x": 12260,
-   "y": 16660
-  },
-  "iPadBudget.dc.html": {
-   "h": 1000,
-   "is_interactive": true,
-   "title": "Plan — iPad · Budget and Goals | Recurring",
-   "w": 1180,
-   "x": 13940,
-   "y": 0
-  },
-  "iPadBuyAdvice.dc.html": {
-   "h": 1000,
-   "is_interactive": true,
-   "title": "BuyAdvice — iPad",
-   "w": 1180,
-   "x": 7880,
-   "y": 0
-  },
-  "iPadBuyAdviceDark.dc.html": {
-   "h": 1000,
-   "is_interactive": true,
-   "title": "BuyAdvice — iPad · dark",
-   "w": 1180,
-   "x": 14280,
-   "y": 16660
-  },
-  "iPadHome.dc.html": {
-   "h": 1000,
-   "is_interactive": true,
-   "title": "Home — iPad (tabs along the top, two columns)",
-   "w": 1180,
-   "x": 2610,
-   "y": 0
-  },
-  "iPadHomeDark.dc.html": {
-   "h": 1000,
-   "is_interactive": true,
-   "title": "Home — iPad · dark",
-   "w": 1180,
-   "x": 11030,
-   "y": 16660
-  },
-  "iPadNetWorth.dc.html": {
-   "h": 1000,
-   "is_interactive": true,
-   "title": "NetWorth — iPad",
-   "w": 1180,
-   "x": 15960,
-   "y": 0
-  },
-  "iPadNetWorthDark.dc.html": {
-   "h": 1000,
-   "is_interactive": true,
-   "title": "NetWorth — iPad · dark",
-   "w": 1180,
-   "x": 20340,
-   "y": 16660
-  },
-  "iPadSpending.dc.html": {
-   "h": 1000,
-   "is_interactive": true,
-   "title": "Spending — iPad",
-   "w": 1180,
-   "x": 11920,
-   "y": 0
-  },
-  "iPadSpendingDark.dc.html": {
-   "h": 1000,
-   "is_interactive": true,
-   "title": "Spending — iPad · dark",
-   "w": 1180,
-   "x": 18320,
-   "y": 16660
-  },
-  "iPadTransactions.dc.html": {
-   "h": 1000,
-   "is_interactive": true,
-   "title": "Transactions — iPad · list and the one opened",
-   "w": 1180,
-   "x": 9900,
-   "y": 0
-  },
-  "iPadTransactionsDark.dc.html": {
-   "h": 1000,
-   "is_interactive": true,
-   "title": "Transactions — iPad · list and the one opened · dark",
-   "w": 1180,
-   "x": 16300,
-   "y": 16660
-  },
-  "iPadWallet.dc.html": {
-   "h": 1000,
-   "is_interactive": true,
-   "title": "Wallet — iPad · all three parts",
-   "w": 1180,
-   "x": 3840,
-   "y": 0
+   "x": 10420,
+   "y": 39640
   },
   "ShareItem.dc.html": {
    "h": 844,
    "is_interactive": true,
    "title": "Add to Mochi — Share › Mochi from Mercari or another shop",
    "w": 390,
-   "x": 5640,
-   "y": 7600
-  },
-  "ShareItemReading.dc.html": {
-   "h": 844,
-   "is_interactive": true,
-   "title": "Add to Mochi · reading the page",
-   "w": 390,
-   "x": 6110,
-   "y": 7600
-  },
-  "ShareItemFailed.dc.html": {
-   "h": 844,
-   "is_interactive": true,
-   "title": "Add to Mochi · page not read (offline, no price)",
-   "w": 390,
-   "x": 6580,
-   "y": 7600
+   "x": 1880,
+   "y": 4700
   },
   "ShareItemDark.dc.html": {
    "h": 844,
    "is_interactive": true,
-   "title": "Add to Mochi · dark",
+   "title": "Add to Mochi — Share › Mochi from Mercari or another shop · dark",
    "w": 390,
-   "x": 7050,
-   "y": 7600
+   "x": 9480,
+   "y": 4700
   },
-  "ShareItemReadingDark.dc.html": {
+  "ShareItemFailed.dc.html": {
    "h": 844,
    "is_interactive": true,
-   "title": "Add to Mochi · reading · dark",
+   "title": "Add to Mochi · page not read",
    "w": 390,
-   "x": 7520,
-   "y": 7600
+   "x": 2820,
+   "y": 4700
   },
   "ShareItemFailedDark.dc.html": {
    "h": 844,
    "is_interactive": true,
    "title": "Add to Mochi · page not read · dark",
    "w": 390,
-   "x": 7990,
-   "y": 7600
+   "x": 10420,
+   "y": 4700
   },
-  "iPadHomePortrait.dc.html": {
+  "ShareItemReading.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "Add to Mochi · reading the page",
+   "w": 390,
+   "x": 2350,
+   "y": 4700
+  },
+  "ShareItemReadingDark.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "Add to Mochi · reading the page · dark",
+   "w": 390,
+   "x": 9950,
+   "y": 4700
+  },
+  "Siri.dc.html": {
+   "h": 860,
+   "is_interactive": true,
+   "title": "Siri and Shortcuts",
+   "w": 1200,
+   "x": 960,
+   "y": 45308
+  },
+  "SortSpends.dc.html": {
+   "h": 620,
+   "is_interactive": true,
+   "title": "Sort spends — Reports › Sort them",
+   "w": 390,
+   "x": 2350,
+   "y": 25362
+  },
+  "SortSpendsDark.dc.html": {
+   "h": 620,
+   "is_interactive": true,
+   "title": "Sort spends — Reports › Sort them · dark",
+   "w": 390,
+   "x": 9950,
+   "y": 25362
+  },
+  "Spending.dc.html": {
+   "h": 1428,
+   "is_interactive": true,
+   "title": "Reports · Expenses",
+   "w": 390,
+   "x": 940,
+   "y": 29842
+  },
+  "SpendingCategories.dc.html": {
+   "h": 1290,
+   "is_interactive": true,
+   "title": "Spending categories — Settings",
+   "w": 390,
+   "x": 470,
+   "y": 39640
+  },
+  "SpendingCategoriesDark.dc.html": {
+   "h": 1290,
+   "is_interactive": true,
+   "title": "Spending categories — Settings · dark",
+   "w": 390,
+   "x": 8070,
+   "y": 39640
+  },
+  "SpendingColumns.dc.html": {
+   "h": 1524,
+   "is_interactive": true,
+   "title": "Reports · Expenses in columns",
+   "w": 390,
+   "x": 1410,
+   "y": 29842
+  },
+  "SpendingColumnsDark.dc.html": {
+   "h": 1524,
+   "is_interactive": true,
+   "title": "Reports · Expenses in columns · dark",
+   "w": 390,
+   "x": 9010,
+   "y": 29842
+  },
+  "SpendingDark.dc.html": {
+   "h": 1428,
+   "is_interactive": true,
+   "title": "Reports · Expenses · dark",
+   "w": 390,
+   "x": 8540,
+   "y": 29842
+  },
+  "SpendingFlow.dc.html": {
+   "h": 1753,
+   "is_interactive": true,
+   "title": "Reports · Expenses as a flow — All only",
+   "w": 390,
+   "x": 1880,
+   "y": 29842
+  },
+  "SpendingFlowDark.dc.html": {
+   "h": 1753,
+   "is_interactive": true,
+   "title": "Reports · Expenses as a flow — All only · dark",
+   "w": 390,
+   "x": 9480,
+   "y": 29842
+  },
+  "StockOrders.dc.html": {
+   "h": 1250,
+   "is_interactive": true,
+   "title": "Stock · Sold while Follow each order is on",
+   "w": 390,
+   "x": 940,
+   "y": 9338
+  },
+  "StockOrdersDark.dc.html": {
+   "h": 1250,
+   "is_interactive": true,
+   "title": "Stock · Sold while Follow each order is on · dark",
+   "w": 390,
+   "x": 8540,
+   "y": 9338
+  },
+  "Subscriptions.dc.html": {
+   "h": 1509,
+   "is_interactive": true,
+   "title": "Money · Fixed costs",
+   "w": 390,
+   "x": 1410,
+   "y": 19827
+  },
+  "SubscriptionsDark.dc.html": {
+   "h": 1509,
+   "is_interactive": true,
+   "title": "Money · Fixed costs · dark",
+   "w": 390,
+   "x": 9010,
+   "y": 19827
+  },
+  "TransactionEditor.dc.html": {
+   "h": 910,
+   "is_interactive": true,
+   "title": "A transaction — Transactions › one",
+   "w": 390,
+   "x": 940,
+   "y": 25362
+  },
+  "TransactionEditorDark.dc.html": {
+   "h": 910,
+   "is_interactive": true,
+   "title": "A transaction — Transactions › one · dark",
+   "w": 390,
+   "x": 8540,
+   "y": 25362
+  },
+  "Transactions.dc.html": {
+   "h": 1310,
+   "is_interactive": true,
+   "title": "Money · Transactions",
+   "w": 390,
    "x": 0,
-   "y": 20420,
-   "w": 820,
-   "h": 1180,
-   "is_interactive": true,
-   "title": "Home — iPad portrait"
+   "y": 25362
   },
-  "iPadTransactionsPortrait.dc.html": {
-   "x": 900,
-   "y": 20420,
-   "w": 820,
-   "h": 1180,
+  "TransactionsDark.dc.html": {
+   "h": 1310,
    "is_interactive": true,
-   "title": "Transactions — iPad portrait · list and the one opened"
+   "title": "Money · Transactions · dark",
+   "w": 390,
+   "x": 7600,
+   "y": 25362
   },
-  "iPadSpendingPortrait.dc.html": {
-   "x": 1800,
-   "y": 20420,
-   "w": 820,
-   "h": 1180,
+  "TransactionsReviewSwipe.dc.html": {
+   "h": 900,
    "is_interactive": true,
-   "title": "Spending — iPad portrait"
+   "title": "Money · Transactions · To review, swiping a row right",
+   "w": 390,
+   "x": 470,
+   "y": 25362
   },
-  "iPadWalletPortrait.dc.html": {
-   "x": 2700,
-   "y": 20420,
-   "w": 820,
-   "h": 1180,
+  "TransactionsReviewSwipeDark.dc.html": {
+   "h": 900,
    "is_interactive": true,
-   "title": "Wallet — iPad portrait · all three parts"
+   "title": "Money · Transactions · To review, swiping a row right · dark",
+   "w": 390,
+   "x": 8070,
+   "y": 25362
   },
-  "iPadBelongingsPortrait.dc.html": {
-   "x": 3600,
-   "y": 20420,
-   "w": 820,
-   "h": 1180,
+  "Transfer.dc.html": {
+   "h": 910,
    "is_interactive": true,
-   "title": "Belongings — iPad portrait · list and the one opened"
+   "title": "Move money — Home › Move, when one account is short",
+   "w": 390,
+   "x": 1410,
+   "y": 0
   },
-  "iPadBudgetPortrait.dc.html": {
-   "x": 4500,
-   "y": 20420,
-   "w": 820,
-   "h": 1180,
+  "TransferDark.dc.html": {
+   "h": 910,
    "is_interactive": true,
-   "title": "Plan — iPad portrait · Budget and Goals | Recurring"
+   "title": "Move money — Home › Move, when one account is short · dark",
+   "w": 390,
+   "x": 9010,
+   "y": 0
   },
-  "iPadSettingsPortrait.dc.html": {
-   "x": 5400,
-   "y": 20420,
-   "w": 820,
-   "h": 1180,
+  "Wallet.dc.html": {
+   "h": 1408,
    "is_interactive": true,
-   "title": "Settings — iPad portrait · menu and page"
-  },
-  "iPadNetWorthPortrait.dc.html": {
-   "x": 6300,
-   "y": 20420,
-   "w": 820,
-   "h": 1180,
-   "is_interactive": true,
-   "title": "NetWorth — iPad portrait"
-  },
-  "iPadProfitPortrait.dc.html": {
-   "x": 7200,
-   "y": 20420,
-   "w": 820,
-   "h": 1180,
-   "is_interactive": true,
-   "title": "Profit — iPad portrait"
-  },
-  "iPadBuyAdvicePortrait.dc.html": {
-   "x": 8100,
-   "y": 20420,
-   "w": 820,
-   "h": 1180,
-   "is_interactive": true,
-   "title": "BuyAdvice — iPad portrait"
-  },
-  "iPadCheckAndSavePortrait.dc.html": {
-   "x": 9000,
-   "y": 20420,
-   "w": 820,
-   "h": 1180,
-   "is_interactive": true,
-   "title": "Check and save — iPad portrait · photo beside the fields"
-  },
-  "iPadAddItemPortrait.dc.html": {
-   "x": 9900,
-   "y": 20420,
-   "w": 820,
-   "h": 1180,
-   "is_interactive": true,
-   "title": "New item — iPad portrait · page sheet, two columns"
-  },
-  "iPadHomePortraitDark.dc.html": {
+   "title": "Money · Accounts",
+   "w": 390,
    "x": 0,
-   "y": 22020,
-   "w": 820,
-   "h": 1180,
-   "is_interactive": true,
-   "title": "Home — iPad portrait · dark"
+   "y": 19827
   },
-  "iPadTransactionsPortraitDark.dc.html": {
-   "x": 900,
-   "y": 22020,
-   "w": 820,
-   "h": 1180,
+  "WalletCards.dc.html": {
+   "h": 854,
    "is_interactive": true,
-   "title": "Transactions — iPad portrait · list and the one opened · dark"
+   "title": "Money · Cards",
+   "w": 390,
+   "x": 470,
+   "y": 19827
   },
-  "iPadSpendingPortraitDark.dc.html": {
-   "x": 1800,
-   "y": 22020,
-   "w": 820,
-   "h": 1180,
+  "WalletCardsDark.dc.html": {
+   "h": 854,
    "is_interactive": true,
-   "title": "Spending — iPad portrait · dark"
+   "title": "Money · Cards · dark",
+   "w": 390,
+   "x": 8070,
+   "y": 19827
   },
-  "iPadWalletPortraitDark.dc.html": {
-   "x": 2700,
-   "y": 22020,
-   "w": 820,
-   "h": 1180,
+  "WalletDark.dc.html": {
+   "h": 1408,
    "is_interactive": true,
-   "title": "Wallet — iPad portrait · all three parts · dark"
+   "title": "Money · Accounts · dark",
+   "w": 390,
+   "x": 7600,
+   "y": 19827
   },
-  "iPadBelongingsPortraitDark.dc.html": {
-   "x": 3600,
-   "y": 22020,
-   "w": 820,
-   "h": 1180,
+  "WalletDetail.dc.html": {
+   "h": 844,
    "is_interactive": true,
-   "title": "Belongings — iPad portrait · list and the one opened · dark"
+   "title": "An account — Money › Accounts › one",
+   "w": 390,
+   "x": 2350,
+   "y": 19827
   },
-  "iPadBudgetPortraitDark.dc.html": {
-   "x": 4500,
-   "y": 22020,
-   "w": 820,
-   "h": 1180,
+  "WalletDetailDark.dc.html": {
+   "h": 844,
    "is_interactive": true,
-   "title": "Plan — iPad portrait · Budget and Goals | Recurring · dark"
+   "title": "An account — Money › Accounts › one · dark",
+   "w": 390,
+   "x": 9950,
+   "y": 19827
   },
-  "iPadSettingsPortraitDark.dc.html": {
-   "x": 5400,
-   "y": 22020,
-   "w": 820,
-   "h": 1180,
+  "WalletEmpty.dc.html": {
+   "h": 844,
    "is_interactive": true,
-   "title": "Settings — iPad portrait · menu and page · dark"
+   "title": "Money on a fresh book",
+   "w": 390,
+   "x": 940,
+   "y": 19827
   },
-  "iPadNetWorthPortraitDark.dc.html": {
-   "x": 6300,
-   "y": 22020,
-   "w": 820,
-   "h": 1180,
+  "WalletEmptyDark.dc.html": {
+   "h": 844,
    "is_interactive": true,
-   "title": "NetWorth — iPad portrait · dark"
+   "title": "Money on a fresh book · dark",
+   "w": 390,
+   "x": 8540,
+   "y": 19827
   },
-  "iPadProfitPortraitDark.dc.html": {
-   "x": 7200,
-   "y": 22020,
-   "w": 820,
-   "h": 1180,
+  "Warranty.dc.html": {
+   "h": 844,
    "is_interactive": true,
-   "title": "Profit — iPad portrait · dark"
+   "title": "Warranties — Stock › More",
+   "w": 390,
+   "x": 1880,
+   "y": 44038
   },
-  "iPadBuyAdvicePortraitDark.dc.html": {
-   "x": 8100,
-   "y": 22020,
-   "w": 820,
-   "h": 1180,
+  "WarrantyDark.dc.html": {
+   "h": 844,
    "is_interactive": true,
-   "title": "BuyAdvice — iPad portrait · dark"
+   "title": "Warranties — Stock › More · dark",
+   "w": 390,
+   "x": 9480,
+   "y": 44038
   },
-  "iPadCheckAndSavePortraitDark.dc.html": {
-   "x": 9000,
-   "y": 22020,
-   "w": 820,
-   "h": 1180,
+  "WeeklyCheckin.dc.html": {
+   "h": 1280,
    "is_interactive": true,
-   "title": "Check and save — iPad portrait · photo beside the fields · dark"
+   "title": "Your week — Sunday notification, or Notifications",
+   "w": 390,
+   "x": 1880,
+   "y": 0
   },
-  "iPadAddItemPortraitDark.dc.html": {
-   "x": 9900,
-   "y": 22020,
-   "w": 820,
-   "h": 1180,
+  "WeeklyCheckinDark.dc.html": {
+   "h": 1280,
    "is_interactive": true,
-   "title": "New item — iPad portrait · page sheet, two columns · dark"
+   "title": "Your week — Sunday notification, or Notifications · dark",
+   "w": 390,
+   "x": 9480,
+   "y": 0
   },
-  "iPadSettings.dc.html": {
+  "Widgets.dc.html": {
+   "h": 1230,
+   "is_interactive": true,
+   "title": "Widgets",
+   "w": 880,
    "x": 0,
-   "y": 23620,
-   "w": 1180,
-   "h": 1000,
-   "is_interactive": true,
-   "title": "Settings — iPad · menu and page"
-  },
-  "iPadProfit.dc.html": {
-   "x": 1260,
-   "y": 23620,
-   "w": 1180,
-   "h": 1000,
-   "is_interactive": true,
-   "title": "Profit — iPad"
-  },
-  "iPadCheckAndSave.dc.html": {
-   "x": 2520,
-   "y": 23620,
-   "w": 1180,
-   "h": 1000,
-   "is_interactive": true,
-   "title": "Check and save — iPad · photo beside the fields"
+   "y": 45308
   },
   "iPadAddItem.dc.html": {
-   "x": 3780,
-   "y": 23620,
-   "w": 1180,
    "h": 1000,
    "is_interactive": true,
-   "title": "New item — iPad · page sheet, two columns"
-  },
-  "iPadWalletDark.dc.html": {
+   "title": "Buy — iPad, full screen, two columns",
+   "w": 1180,
    "x": 0,
-   "y": 25040,
-   "w": 1180,
-   "h": 1000,
-   "is_interactive": true,
-   "title": "Wallet — iPad · all three parts · dark"
-  },
-  "iPadBudgetDark.dc.html": {
-   "x": 1260,
-   "y": 25040,
-   "w": 1180,
-   "h": 1000,
-   "is_interactive": true,
-   "title": "Plan — iPad · Budget and Goals | Recurring · dark"
-  },
-  "iPadSettingsDark.dc.html": {
-   "x": 2520,
-   "y": 25040,
-   "w": 1180,
-   "h": 1000,
-   "is_interactive": true,
-   "title": "Settings — iPad · menu and page · dark"
-  },
-  "iPadProfitDark.dc.html": {
-   "x": 3780,
-   "y": 25040,
-   "w": 1180,
-   "h": 1000,
-   "is_interactive": true,
-   "title": "Profit — iPad · dark"
-  },
-  "iPadCheckAndSaveDark.dc.html": {
-   "x": 5040,
-   "y": 25040,
-   "w": 1180,
-   "h": 1000,
-   "is_interactive": true,
-   "title": "Check and save — iPad · photo beside the fields · dark"
+   "y": 7598
   },
   "iPadAddItemDark.dc.html": {
-   "x": 6300,
-   "y": 25040,
-   "w": 1180,
    "h": 1000,
    "is_interactive": true,
-   "title": "New item — iPad · page sheet, two columns · dark"
+   "title": "Buy — iPad, full screen, two columns · dark",
+   "w": 1180,
+   "x": 7600,
+   "y": 7598
+  },
+  "iPadAddItemPortrait.dc.html": {
+   "h": 1180,
+   "is_interactive": true,
+   "title": "Buy — iPad portrait, full screen, two columns",
+   "w": 820,
+   "x": 1260,
+   "y": 7598
+  },
+  "iPadAddItemPortraitDark.dc.html": {
+   "h": 1180,
+   "is_interactive": true,
+   "title": "Buy — iPad portrait, full screen, two columns · dark",
+   "w": 820,
+   "x": 8860,
+   "y": 7598
+  },
+  "iPadBelongings.dc.html": {
+   "h": 1000,
+   "is_interactive": true,
+   "title": "Stock — iPad, an item open",
+   "w": 1180,
+   "x": 0,
+   "y": 12998
+  },
+  "iPadBelongingsDark.dc.html": {
+   "h": 1000,
+   "is_interactive": true,
+   "title": "Stock — iPad, an item open · dark",
+   "w": 1180,
+   "x": 7600,
+   "y": 12998
+  },
+  "iPadBelongingsPortrait.dc.html": {
+   "h": 1260,
+   "is_interactive": true,
+   "title": "Stock — iPad portrait, an item open",
+   "w": 820,
+   "x": 1260,
+   "y": 12998
+  },
+  "iPadBelongingsPortraitDark.dc.html": {
+   "h": 1260,
+   "is_interactive": true,
+   "title": "Stock — iPad portrait, an item open · dark",
+   "w": 820,
+   "x": 8860,
+   "y": 12998
+  },
+  "iPadBuyAdvice.dc.html": {
+   "h": 1180,
+   "is_interactive": true,
+   "title": "Buy advice — iPad",
+   "w": 1180,
+   "x": 0,
+   "y": 18087
+  },
+  "iPadBuyAdviceDark.dc.html": {
+   "h": 1180,
+   "is_interactive": true,
+   "title": "Buy advice — iPad · dark",
+   "w": 1180,
+   "x": 7600,
+   "y": 18087
+  },
+  "iPadBuyAdvicePortrait.dc.html": {
+   "h": 1180,
+   "is_interactive": true,
+   "title": "Buy advice — iPad portrait",
+   "w": 820,
+   "x": 1260,
+   "y": 18087
+  },
+  "iPadBuyAdvicePortraitDark.dc.html": {
+   "h": 1180,
+   "is_interactive": true,
+   "title": "Buy advice — iPad portrait · dark",
+   "w": 820,
+   "x": 8860,
+   "y": 18087
+  },
+  "iPadCheckAndSave.dc.html": {
+   "h": 1000,
+   "is_interactive": true,
+   "title": "Check and save — iPad, photo beside the fields",
+   "w": 1180,
+   "x": 0,
+   "y": 37900
+  },
+  "iPadCheckAndSaveDark.dc.html": {
+   "h": 1000,
+   "is_interactive": true,
+   "title": "Check and save — iPad, photo beside the fields · dark",
+   "w": 1180,
+   "x": 7600,
+   "y": 37900
+  },
+  "iPadCheckAndSavePortrait.dc.html": {
+   "h": 1180,
+   "is_interactive": true,
+   "title": "Check and save — iPad portrait",
+   "w": 820,
+   "x": 1260,
+   "y": 37900
+  },
+  "iPadCheckAndSavePortraitDark.dc.html": {
+   "h": 1180,
+   "is_interactive": true,
+   "title": "Check and save — iPad portrait · dark",
+   "w": 820,
+   "x": 8860,
+   "y": 37900
+  },
+  "iPadFixed.dc.html": {
+   "h": 1000,
+   "is_interactive": true,
+   "title": "Money · Fixed costs — iPad",
+   "w": 1180,
+   "x": 2160,
+   "y": 23622
+  },
+  "iPadFixedDark.dc.html": {
+   "h": 1000,
+   "is_interactive": true,
+   "title": "Money · Fixed costs — iPad · dark",
+   "w": 1180,
+   "x": 9760,
+   "y": 23622
+  },
+  "iPadHome.dc.html": {
+   "h": 1000,
+   "is_interactive": true,
+   "title": "Home — iPad, two columns",
+   "w": 1180,
+   "x": 0,
+   "y": 2960
+  },
+  "iPadHomeDark.dc.html": {
+   "h": 1000,
+   "is_interactive": true,
+   "title": "Home — iPad, two columns · dark",
+   "w": 1180,
+   "x": 7600,
+   "y": 2960
+  },
+  "iPadHomePortrait.dc.html": {
+   "h": 1180,
+   "is_interactive": true,
+   "title": "Home — iPad portrait, two columns",
+   "w": 820,
+   "x": 1260,
+   "y": 2960
+  },
+  "iPadHomePortraitDark.dc.html": {
+   "h": 1180,
+   "is_interactive": true,
+   "title": "Home — iPad portrait, two columns · dark",
+   "w": 820,
+   "x": 8860,
+   "y": 2960
+  },
+  "iPadNetWorth.dc.html": {
+   "h": 1000,
+   "is_interactive": true,
+   "title": "Net worth — iPad",
+   "w": 1180,
+   "x": 3420,
+   "y": 23622
+  },
+  "iPadNetWorthDark.dc.html": {
+   "h": 1000,
+   "is_interactive": true,
+   "title": "Net worth — iPad · dark",
+   "w": 1180,
+   "x": 11020,
+   "y": 23622
+  },
+  "iPadNetWorthPortrait.dc.html": {
+   "h": 1180,
+   "is_interactive": true,
+   "title": "Net worth — iPad portrait",
+   "w": 820,
+   "x": 4680,
+   "y": 23622
+  },
+  "iPadNetWorthPortraitDark.dc.html": {
+   "h": 1180,
+   "is_interactive": true,
+   "title": "Net worth — iPad portrait · dark",
+   "w": 820,
+   "x": 12280,
+   "y": 23622
+  },
+  "iPadProfit.dc.html": {
+   "h": 1000,
+   "is_interactive": true,
+   "title": "Reports · Profit — iPad",
+   "w": 1180,
+   "x": 0,
+   "y": 33860
+  },
+  "iPadProfitDark.dc.html": {
+   "h": 1000,
+   "is_interactive": true,
+   "title": "Reports · Profit — iPad · dark",
+   "w": 1180,
+   "x": 7600,
+   "y": 33860
+  },
+  "iPadProfitPortrait.dc.html": {
+   "h": 1180,
+   "is_interactive": true,
+   "title": "Reports · Profit — iPad portrait",
+   "w": 820,
+   "x": 1260,
+   "y": 33860
+  },
+  "iPadProfitPortraitDark.dc.html": {
+   "h": 1180,
+   "is_interactive": true,
+   "title": "Reports · Profit — iPad portrait · dark",
+   "w": 820,
+   "x": 8860,
+   "y": 33860
+  },
+  "iPadSell.dc.html": {
+   "h": 1000,
+   "is_interactive": true,
+   "title": "Sell — iPad, full screen, two columns",
+   "w": 1180,
+   "x": 2160,
+   "y": 7598
+  },
+  "iPadSellDark.dc.html": {
+   "h": 1000,
+   "is_interactive": true,
+   "title": "Sell — iPad, full screen, two columns · dark",
+   "w": 1180,
+   "x": 9760,
+   "y": 7598
+  },
+  "iPadSellPortrait.dc.html": {
+   "h": 1180,
+   "is_interactive": true,
+   "title": "Sell — iPad portrait, full screen, two columns",
+   "w": 820,
+   "x": 3420,
+   "y": 7598
+  },
+  "iPadSellPortraitDark.dc.html": {
+   "h": 1180,
+   "is_interactive": true,
+   "title": "Sell — iPad portrait, full screen, two columns · dark",
+   "w": 820,
+   "x": 11020,
+   "y": 7598
+  },
+  "iPadSettings.dc.html": {
+   "h": 1000,
+   "is_interactive": true,
+   "title": "Settings — iPad, menu and page",
+   "w": 1180,
+   "x": 0,
+   "y": 42298
+  },
+  "iPadSettingsDark.dc.html": {
+   "h": 1000,
+   "is_interactive": true,
+   "title": "Settings — iPad, menu and page · dark",
+   "w": 1180,
+   "x": 7600,
+   "y": 42298
+  },
+  "iPadSettingsPortrait.dc.html": {
+   "h": 1180,
+   "is_interactive": true,
+   "title": "Settings — iPad portrait, menu and page",
+   "w": 820,
+   "x": 1260,
+   "y": 42298
+  },
+  "iPadSettingsPortraitDark.dc.html": {
+   "h": 1180,
+   "is_interactive": true,
+   "title": "Settings — iPad portrait, menu and page · dark",
+   "w": 820,
+   "x": 8860,
+   "y": 42298
+  },
+  "iPadSpending.dc.html": {
+   "h": 1155,
+   "is_interactive": true,
+   "title": "Reports · Expenses — iPad",
+   "w": 1180,
+   "x": 2160,
+   "y": 33860
+  },
+  "iPadSpendingDark.dc.html": {
+   "h": 1155,
+   "is_interactive": true,
+   "title": "Reports · Expenses — iPad · dark",
+   "w": 1180,
+   "x": 9760,
+   "y": 33860
+  },
+  "iPadSpendingPortrait.dc.html": {
+   "h": 1180,
+   "is_interactive": true,
+   "title": "Reports · Expenses — iPad portrait",
+   "w": 820,
+   "x": 3420,
+   "y": 33860
+  },
+  "iPadSpendingPortraitDark.dc.html": {
+   "h": 1180,
+   "is_interactive": true,
+   "title": "Reports · Expenses — iPad portrait · dark",
+   "w": 820,
+   "x": 11020,
+   "y": 33860
+  },
+  "iPadTransactions.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "title": "Money · Transactions — iPad, a row open",
+   "w": 1180,
+   "x": 0,
+   "y": 28102
+  },
+  "iPadTransactionsDark.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "title": "Money · Transactions — iPad, a row open · dark",
+   "w": 1180,
+   "x": 7600,
+   "y": 28102
+  },
+  "iPadTransactionsOverview.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "title": "Money · Transactions — iPad, no row open",
+   "w": 1180,
+   "x": 1260,
+   "y": 28102
+  },
+  "iPadTransactionsOverviewDark.dc.html": {
+   "h": 1080,
+   "is_interactive": true,
+   "title": "Money · Transactions — iPad, no row open · dark",
+   "w": 1180,
+   "x": 8860,
+   "y": 28102
+  },
+  "iPadTransactionsPortrait.dc.html": {
+   "h": 1180,
+   "is_interactive": true,
+   "title": "Money · Transactions — iPad portrait, a row open",
+   "w": 820,
+   "x": 2520,
+   "y": 28102
+  },
+  "iPadTransactionsPortraitDark.dc.html": {
+   "h": 1180,
+   "is_interactive": true,
+   "title": "Money · Transactions — iPad portrait, a row open · dark",
+   "w": 820,
+   "x": 10120,
+   "y": 28102
+  },
+  "iPadTransactionsPortraitOverview.dc.html": {
+   "h": 1180,
+   "is_interactive": true,
+   "title": "Money · Transactions — iPad portrait, no row open",
+   "w": 820,
+   "x": 3420,
+   "y": 28102
+  },
+  "iPadTransactionsPortraitOverviewDark.dc.html": {
+   "h": 1180,
+   "is_interactive": true,
+   "title": "Money · Transactions — iPad portrait, no row open · dark",
+   "w": 820,
+   "x": 11020,
+   "y": 28102
+  },
+  "iPadWallet.dc.html": {
+   "h": 1040,
+   "is_interactive": true,
+   "title": "Money · Accounts — iPad",
+   "w": 1180,
+   "x": 0,
+   "y": 23622
+  },
+  "iPadWalletDark.dc.html": {
+   "h": 1040,
+   "is_interactive": true,
+   "title": "Money · Accounts — iPad · dark",
+   "w": 1180,
+   "x": 7600,
+   "y": 23622
+  },
+  "iPadWalletPortrait.dc.html": {
+   "h": 1180,
+   "is_interactive": true,
+   "title": "Money · Accounts — iPad portrait",
+   "w": 820,
+   "x": 1260,
+   "y": 23622
+  },
+  "iPadWalletPortraitDark.dc.html": {
+   "h": 1180,
+   "is_interactive": true,
+   "title": "Money · Accounts — iPad portrait · dark",
+   "w": 820,
+   "x": 8860,
+   "y": 23622
   }
  },
  "createdOnFiles": {
@@ -1439,304 +2284,461 @@
   "view": "canvas"
  },
  "notes": {
-  "addRules": {
-   "fill": "orange",
-   "maxH": 1100,
-   "text": "How capture behaves\n\n• The shutter leaves the camera at once. Check and save opens with what was read while aiming; the sharp photo is read again behind it (about 1 s) and fills only the fields not yet touched. Save waits for that.\n\n• Cancel deletes the photo and writes nothing. Retake starts over.\n\n• The total is what is saved; the lines read are not listed. A photo of just the total is normal: the shop's field says when its name was not in the picture. Only a missing total shows \"Scan the rest\".\n\n• The amount is large with a pencil; Shop and When have one too and open in place. Tapping the photo shows it full screen, pinch to zoom.\n\n• Scan the rest joins the next photo to this one: lines both photos caught are kept once, and the two photos are stacked into one receipt, head on top, whichever was taken first.\n\n• Japanese, English and Vietnamese. A reading that looks like the wrong script is read again the other way round.\n\n• ¥, ₫/VND, $ or € on the paper (or the language) says the currency. Not the book's: Paid is in it, the rate is the last one typed, and the book gets the converted figure. \"It was in yen\" undoes a wrong guess.\n\n• Where: a place saved within 80 m first, then Apple Maps (the one thing sent off the phone), unless switched off in Your data.",
-   "w": 440,
-   "x": 4230,
-   "y": 4400
-  },
-  "tab0": {
+  "sec0": {
    "kind": "title1",
-   "maxW": 860,
-   "text": "Home tab",
+   "maxW": 3180,
+   "text": "Home",
    "w": 240,
    "x": 0,
    "y": -300
   },
-  "tab1": {
+  "sec0dark": {
    "kind": "title1",
-   "maxW": 6080,
-   "text": "Capture — Scan from Home, Transactions or the widget",
+   "maxW": 3180,
+   "text": "Home · dark",
+   "w": 240,
+   "x": 7600,
+   "y": -300
+  },
+  "sec1": {
+   "kind": "title1",
+   "maxW": 4240,
+   "text": "Buy and Sell — the + over every tab",
    "w": 240,
    "x": 0,
-   "y": 4100
+   "y": 4400
   },
-  "tab2": {
+  "sec1dark": {
+   "kind": "title1",
+   "maxW": 4240,
+   "text": "Buy and Sell — the + over every tab · dark",
+   "w": 240,
+   "x": 7600,
+   "y": 4400
+  },
+  "sec2": {
+   "kind": "title1",
+   "maxW": 6030,
+   "text": "Stock",
+   "w": 240,
+   "x": 0,
+   "y": 9038
+  },
+  "sec2dark": {
+   "kind": "title1",
+   "maxW": 6030,
+   "text": "Stock · dark",
+   "w": 240,
+   "x": 7600,
+   "y": 9038
+  },
+  "sec3": {
+   "kind": "title1",
+   "maxW": 2080,
+   "text": "Buy advice",
+   "w": 240,
+   "x": 0,
+   "y": 14518
+  },
+  "sec3dark": {
+   "kind": "title1",
+   "maxW": 2080,
+   "text": "Buy advice · dark",
+   "w": 240,
+   "x": 7600,
+   "y": 14518
+  },
+  "sec4": {
+   "kind": "title1",
+   "maxW": 6370,
+   "text": "Money",
+   "w": 240,
+   "x": 0,
+   "y": 19527
+  },
+  "sec4dark": {
+   "kind": "title1",
+   "maxW": 6370,
+   "text": "Money · dark",
+   "w": 240,
+   "x": 7600,
+   "y": 19527
+  },
+  "sec5": {
+   "kind": "title1",
+   "maxW": 4780,
+   "text": "Transactions",
+   "w": 240,
+   "x": 0,
+   "y": 25062
+  },
+  "sec5dark": {
+   "kind": "title1",
+   "maxW": 4780,
+   "text": "Transactions · dark",
+   "w": 240,
+   "x": 7600,
+   "y": 25062
+  },
+  "sec6": {
+   "kind": "title1",
+   "maxW": 4240,
+   "text": "Reports",
+   "w": 240,
+   "x": 0,
+   "y": 29542
+  },
+  "sec6dark": {
+   "kind": "title1",
+   "maxW": 4240,
+   "text": "Reports · dark",
+   "w": 240,
+   "x": 7600,
+   "y": 29542
+  },
+  "sec7": {
    "kind": "title1",
    "maxW": 4150,
-   "text": "Transactions tab",
+   "text": "Capture",
    "w": 240,
    "x": 0,
-   "y": 5520
+   "y": 35300
   },
-  "tab3": {
+  "sec7dark": {
    "kind": "title1",
    "maxW": 4150,
-   "text": "Belongings tab",
+   "text": "Capture · dark",
    "w": 240,
-   "x": 0,
-   "y": 7300
+   "x": 7600,
+   "y": 35300
   },
-  "tab4": {
-   "kind": "title1",
-   "maxW": 2270,
-   "text": "Plan tab",
-   "w": 240,
-   "x": 0,
-   "y": 9420
+  "addRules": {
+   "fill": "orange",
+   "maxH": 1100,
+   "text": "How capture behaves\n\n• The shutter leaves the camera at once. Check and save shows what was read while aiming, and that is the reading: the photo is only kept as the receipt, never read again. Save waits until the photo is kept. A photo picked from Photos has no live reading, so it alone is read in full.\n\n• Close or Retake deletes the photo and writes nothing.\n\n• The total is what is saved; the lines read are not listed. A photo of just the total is normal: the shop's field says when its name was not in the picture. Only a missing total shows \"Scan the rest\". Saved with no total or no category, the spend waits in To review.\n\n• \"I bought this to sell\" puts the whole receipt or one line into stock; what else was on the receipt stays a spend.\n\n• The amount is large; Shop and When have a pencil and open in place. Tapping the photo shows it full screen.\n\n• Scan the rest joins the next photo to this one: lines both photos caught are kept once, and the two photos are stacked into one receipt, head on top, whichever was taken first.\n\n• Japanese, English and Vietnamese. A reading that looks like the wrong script is read again the other way round.\n\n• Another currency on the paper: Paid is in it, the day's rate is looked up, and the book gets the converted figure. With no rate it waits in To review. \"It was in yen\" undoes a wrong guess.\n\n• Where: a place saved within 80 m first, then Apple Maps, unless switched off in Your data.",
+   "w": 440,
+   "x": 4230,
+   "y": 35600
   },
-  "tab5": {
+  "sec8": {
    "kind": "title1",
-   "maxW": 10260,
+   "maxW": 5560,
    "text": "Settings — the gear on Home",
    "w": 240,
    "x": 0,
-   "y": 11380
+   "y": 39340
   },
-  "tab6": {
+  "sec8dark": {
    "kind": "title1",
-   "maxW": 2270,
-   "text": "Outside the app — widgets and Siri",
+   "maxW": 5560,
+   "text": "Settings — the gear on Home · dark",
+   "w": 240,
+   "x": 7600,
+   "y": 39340
+  },
+  "sec9": {
+   "kind": "title1",
+   "maxW": 4960,
+   "text": "Outside the app, and how it works",
    "w": 240,
    "x": 0,
-   "y": 13760
+   "y": 43738
   },
-  "tab7": {
+  "sec9dark": {
    "kind": "title1",
-   "maxW": 3680,
-   "text": "How it works",
+   "maxW": 4960,
+   "text": "Outside the app, and how it works · dark",
    "w": 240,
-   "x": 0,
-   "y": 15100
-  },
-  "tab8": {
-   "kind": "title1",
-   "maxW": 8000,
-   "text": "Dark mode (Scan is dark in both modes)",
-   "w": 240,
-   "x": 0,
-   "y": 16360
-  },
-  "tabWallet": {
-   "kind": "title1",
-   "maxW": 6970,
-   "text": "Wallet tab — what you have and owe",
-   "w": 240,
-   "x": 0,
-   "y": 1700
-  },
-  "wide41": {
-   "x": 0,
-   "y": 20120,
-   "text": "iPad portrait — two columns (decision #41)",
-   "kind": "title1",
-   "maxW": 10800
-  },
-  "wide41d": {
-   "x": 0,
-   "y": 21720,
-   "text": "iPad portrait · dark",
-   "kind": "title1",
-   "maxW": 10800
-  },
-  "wide41l": {
-   "x": 0,
-   "y": 23320,
-   "text": "iPad landscape — screens added with decision #41",
-   "kind": "title1",
-   "maxW": 7560
-  },
-  "wide41ld": {
-   "x": 0,
-   "y": 24740,
-   "text": "iPad landscape · dark, added with decision #41",
-   "kind": "title1",
-   "maxW": 7560
+   "x": 7600,
+   "y": 43738
   }
  },
  "order": [
   "Main.dc.html",
-  "Wallet.dc.html",
-  "Scan.dc.html",
-  "Review.dc.html",
-  "ReviewItem.dc.html",
-  "NearbyAdd.dc.html",
-  "Transactions.dc.html",
-  "Spending.dc.html",
-  "NetWorth.dc.html",
-  "Belongings.dc.html",
-  "Profit.dc.html",
-  "BelongingsUse.dc.html",
-  "BelongingsSold.dc.html",
-  "BelongingDetail.dc.html",
-  "Pipeline.dc.html",
-  "Foundations.dc.html",
   "MainDark.dc.html",
-  "ReviewDark.dc.html",
-  "ReviewItemDark.dc.html",
-  "NearbyAddDark.dc.html",
-  "TransactionsDark.dc.html",
-  "SpendingDark.dc.html",
-  "NetWorthDark.dc.html",
-  "BelongingsDark.dc.html",
-  "ProfitDark.dc.html",
-  "BelongingsUseDark.dc.html",
-  "BelongingsSoldDark.dc.html",
-  "BelongingDetailDark.dc.html",
-  "FoundationsDark.dc.html",
-  "ImportStatement.dc.html",
-  "CardPayment.dc.html",
-  "Rules.dc.html",
-  "WeeklyCheckin.dc.html",
-  "Export.dc.html",
-  "Widgets.dc.html",
-  "Budget.dc.html",
-  "Goals.dc.html",
-  "Subscriptions.dc.html",
-  "RecurringCalendar.dc.html",
-  "Notifications.dc.html",
-  "SplitBill.dc.html",
-  "People.dc.html",
-  "Warranty.dc.html",
-  "MultiCurrency.dc.html",
-  "Investments.dc.html",
-  "Household.dc.html",
-  "Assistant.dc.html",
-  "Settings.dc.html",
-  "Siri.dc.html",
-  "CardDetail.dc.html",
-  "AddCard.dc.html",
-  "AddPlan.dc.html",
-  "ReviewReading.dc.html",
-  "ReviewCut.dc.html",
-  "ScanRest.dc.html",
-  "ReviewForeign.dc.html",
-  "ReviewForeignUSD.dc.html",
+  "HomeEmpty.dc.html",
+  "HomeEmptyDark.dc.html",
+  "HomeCardsShort.dc.html",
+  "HomeCardsShortDark.dc.html",
   "Transfer.dc.html",
-  "AddMarketplace.dc.html",
-  "BuyAdvice.dc.html",
-  "BuyAdviceTyping.dc.html",
-  "BelongingKeep.dc.html",
-  "AddChannel.dc.html",
-  "BuyAdviceDark.dc.html",
-  "CategoryPicker.dc.html",
-  "CategoryNew.dc.html",
-  "CategoryPickerDark.dc.html",
-  "CategoryNewDark.dc.html",
-  "CategoryEdit.dc.html",
-  "CategoryEditDark.dc.html",
-  "Categories.dc.html",
-  "WalletCards.dc.html",
-  "WalletInvested.dc.html",
-  "WalletEmpty.dc.html",
-  "AutoFillAdd.dc.html",
-  "AddGold.dc.html",
-  "SpendingColumns.dc.html",
-  "SpendingFlow.dc.html",
-  "SpendingColumnsDark.dc.html",
-  "SpendingFlowDark.dc.html",
-  "AddInvestment.dc.html",
-  "AddCrypto.dc.html",
-  "HouseholdInvite.dc.html",
-  "HouseholdJoin.dc.html",
-  "AddItem.dc.html",
-  "ImportItems.dc.html",
-  "AddItemDark.dc.html",
-  "ImportItemsDark.dc.html",
-  "Pro.dc.html",
-  "AutoCapture.dc.html",
-  "AutoApplePay.dc.html",
-  "AutoEmail.dc.html",
-  "ShareStatement.dc.html",
-  "ApplePayConfirm.dc.html",
-  "ApplePayCategory.dc.html",
-  "ImportMap.dc.html",
-  "ImportPreview.dc.html",
-  "ImportMapDark.dc.html",
-  "ImportPreviewDark.dc.html",
-  "BuyAdviceTypingDark.dc.html",
-  "BuyAdviceSuggest.dc.html",
-  "BuyAdviceSuggestDark.dc.html",
+  "TransferDark.dc.html",
+  "WeeklyCheckin.dc.html",
+  "WeeklyCheckinDark.dc.html",
+  "AddMenu.dc.html",
+  "AddMenuDark.dc.html",
   "FoldOuter.dc.html",
   "FoldOuterDark.dc.html",
   "FoldInner.dc.html",
   "FoldInnerDark.dc.html",
+  "FoldHomeUpright.dc.html",
+  "FoldHomeUprightDark.dc.html",
   "iPadHome.dc.html",
   "iPadHomeDark.dc.html",
-  "iPadWallet.dc.html",
-  "FoldWallet.dc.html",
-  "iPadBelongings.dc.html",
+  "iPadHomePortrait.dc.html",
+  "iPadHomePortraitDark.dc.html",
+  "AddItem.dc.html",
+  "AddItemDark.dc.html",
+  "BuyDetails.dc.html",
+  "BuyDetailsDark.dc.html",
+  "SellPick.dc.html",
+  "SellPickDark.dc.html",
+  "SellForm.dc.html",
+  "SellFormDark.dc.html",
+  "ShareItem.dc.html",
+  "ShareItemDark.dc.html",
+  "ShareItemReading.dc.html",
+  "ShareItemReadingDark.dc.html",
+  "ShareItemFailed.dc.html",
+  "ShareItemFailedDark.dc.html",
+  "FoldAddItem.dc.html",
+  "FoldAddItemDark.dc.html",
+  "FoldSell.dc.html",
+  "FoldSellDark.dc.html",
+  "iPadAddItem.dc.html",
+  "iPadAddItemDark.dc.html",
+  "iPadAddItemPortrait.dc.html",
+  "iPadAddItemPortraitDark.dc.html",
+  "iPadSell.dc.html",
+  "iPadSellDark.dc.html",
+  "iPadSellPortrait.dc.html",
+  "iPadSellPortraitDark.dc.html",
+  "Belongings.dc.html",
+  "BelongingsDark.dc.html",
+  "BelongingsSold.dc.html",
+  "BelongingsSoldDark.dc.html",
+  "StockOrders.dc.html",
+  "StockOrdersDark.dc.html",
+  "BelongingsUse.dc.html",
+  "BelongingsUseDark.dc.html",
+  "BelongingDetail.dc.html",
+  "BelongingDetailDark.dc.html",
+  "BelongingSold.dc.html",
+  "BelongingSoldDark.dc.html",
+  "BelongingKeep.dc.html",
+  "BelongingKeepDark.dc.html",
+  "SaleReturn.dc.html",
+  "SaleReturnDark.dc.html",
+  "SaleRefund.dc.html",
+  "SaleRefundDark.dc.html",
+  "Categories.dc.html",
+  "CategoriesDark.dc.html",
+  "CategoryEdit.dc.html",
+  "CategoryEditDark.dc.html",
+  "ImportItems.dc.html",
+  "ImportItemsDark.dc.html",
+  "ImportPreview.dc.html",
+  "ImportPreviewDark.dc.html",
   "FoldBelongings.dc.html",
-  "iPadBelongingsDark.dc.html",
   "FoldBelongingsDark.dc.html",
-  "iPadBuyAdvice.dc.html",
+  "FoldBelongingsOverview.dc.html",
+  "FoldBelongingsOverviewDark.dc.html",
+  "FoldBelongingsUpright.dc.html",
+  "FoldBelongingsUprightDark.dc.html",
+  "FoldBelongingUprightItem.dc.html",
+  "FoldBelongingUprightItemDark.dc.html",
+  "FoldImport.dc.html",
+  "FoldImportDark.dc.html",
+  "FoldImportPreview.dc.html",
+  "FoldImportPreviewDark.dc.html",
+  "iPadBelongings.dc.html",
+  "iPadBelongingsDark.dc.html",
+  "iPadBelongingsPortrait.dc.html",
+  "iPadBelongingsPortraitDark.dc.html",
+  "BuyAdvice.dc.html",
+  "BuyAdviceDark.dc.html",
+  "BuyAdviceTyping.dc.html",
+  "BuyAdviceTypingDark.dc.html",
+  "BuyAdviceSuggest.dc.html",
+  "BuyAdviceSuggestDark.dc.html",
+  "BuyAdviceUnreachable.dc.html",
+  "BuyAdviceUnreachableDark.dc.html",
   "FoldBuyAdvice.dc.html",
-  "iPadBuyAdviceDark.dc.html",
   "FoldBuyAdviceDark.dc.html",
-  "iPadTransactions.dc.html",
-  "FoldTransactions.dc.html",
-  "iPadTransactionsDark.dc.html",
-  "FoldTransactionsDark.dc.html",
-  "iPadSpending.dc.html",
-  "FoldSpending.dc.html",
-  "iPadSpendingDark.dc.html",
-  "FoldSpendingDark.dc.html",
-  "iPadBudget.dc.html",
-  "FoldBudget.dc.html",
-  "iPadNetWorth.dc.html",
+  "iPadBuyAdvice.dc.html",
+  "iPadBuyAdviceDark.dc.html",
+  "iPadBuyAdvicePortrait.dc.html",
+  "iPadBuyAdvicePortraitDark.dc.html",
+  "Wallet.dc.html",
+  "WalletDark.dc.html",
+  "WalletCards.dc.html",
+  "WalletCardsDark.dc.html",
+  "WalletEmpty.dc.html",
+  "WalletEmptyDark.dc.html",
+  "Subscriptions.dc.html",
+  "SubscriptionsDark.dc.html",
+  "RecurringCalendar.dc.html",
+  "RecurringCalendarDark.dc.html",
+  "WalletDetail.dc.html",
+  "WalletDetailDark.dc.html",
+  "CardDetail.dc.html",
+  "CardDetailDark.dc.html",
+  "CardSheet.dc.html",
+  "CardSheetDark.dc.html",
+  "AddCard.dc.html",
+  "AddCardDark.dc.html",
+  "AddPlan.dc.html",
+  "AddPlanDark.dc.html",
+  "AddMarketplace.dc.html",
+  "AddMarketplaceDark.dc.html",
+  "NetWorth.dc.html",
+  "NetWorthDark.dc.html",
+  "FoldWallet.dc.html",
+  "FoldWalletDark.dc.html",
+  "FoldWalletUpright.dc.html",
+  "FoldWalletUprightDark.dc.html",
+  "FoldWalletDetail.dc.html",
+  "FoldWalletDetailDark.dc.html",
+  "FoldCard.dc.html",
+  "FoldCardDark.dc.html",
+  "FoldCardEarlier.dc.html",
+  "FoldCardEarlierDark.dc.html",
+  "FoldRecurringCalendarUpright.dc.html",
+  "FoldRecurringCalendarUprightDark.dc.html",
   "FoldNetWorth.dc.html",
-  "iPadNetWorthDark.dc.html",
   "FoldNetWorthDark.dc.html",
-  "HomeCardsShort.dc.html",
-  "HomeCardsShortDark.dc.html",
-  "SettingsHomeCounts.dc.html",
+  "FoldNetWorthUpright.dc.html",
+  "FoldNetWorthUprightDark.dc.html",
+  "iPadWallet.dc.html",
+  "iPadWalletDark.dc.html",
+  "iPadWalletPortrait.dc.html",
+  "iPadWalletPortraitDark.dc.html",
+  "iPadFixed.dc.html",
+  "iPadFixedDark.dc.html",
+  "iPadNetWorth.dc.html",
+  "iPadNetWorthDark.dc.html",
+  "iPadNetWorthPortrait.dc.html",
+  "iPadNetWorthPortraitDark.dc.html",
+  "Transactions.dc.html",
+  "TransactionsDark.dc.html",
+  "TransactionsReviewSwipe.dc.html",
+  "TransactionsReviewSwipeDark.dc.html",
+  "TransactionEditor.dc.html",
+  "TransactionEditorDark.dc.html",
+  "MultiCurrency.dc.html",
+  "MultiCurrencyDark.dc.html",
+  "MakeBelonging.dc.html",
+  "MakeBelongingDark.dc.html",
+  "SortSpends.dc.html",
+  "SortSpendsDark.dc.html",
+  "ImportStatement.dc.html",
+  "ImportStatementDark.dc.html",
+  "FoldTransactions.dc.html",
+  "FoldTransactionsDark.dc.html",
+  "FoldTransactionsOverview.dc.html",
+  "FoldTransactionsOverviewDark.dc.html",
+  "FoldTransactionsUpright.dc.html",
+  "FoldTransactionsUprightDark.dc.html",
+  "FoldTransactionUprightEditor.dc.html",
+  "FoldTransactionUprightEditorDark.dc.html",
+  "FoldItemSheet.dc.html",
+  "FoldItemSheetDark.dc.html",
+  "FoldImportStatement.dc.html",
+  "FoldImportStatementDark.dc.html",
+  "iPadTransactions.dc.html",
+  "iPadTransactionsDark.dc.html",
+  "iPadTransactionsOverview.dc.html",
+  "iPadTransactionsOverviewDark.dc.html",
+  "iPadTransactionsPortrait.dc.html",
+  "iPadTransactionsPortraitDark.dc.html",
+  "iPadTransactionsPortraitOverview.dc.html",
+  "iPadTransactionsPortraitOverviewDark.dc.html",
+  "Profit.dc.html",
+  "ProfitDark.dc.html",
+  "ProfitYear.dc.html",
+  "ProfitYearDark.dc.html",
+  "Spending.dc.html",
+  "SpendingDark.dc.html",
+  "SpendingColumns.dc.html",
+  "SpendingColumnsDark.dc.html",
+  "SpendingFlow.dc.html",
+  "SpendingFlowDark.dc.html",
+  "FoldProfit.dc.html",
+  "FoldProfitDark.dc.html",
+  "FoldProfitUpright.dc.html",
+  "FoldProfitUprightDark.dc.html",
+  "FoldSpending.dc.html",
+  "FoldSpendingDark.dc.html",
+  "FoldSpendingUpright.dc.html",
+  "FoldSpendingUprightDark.dc.html",
+  "iPadProfit.dc.html",
+  "iPadProfitDark.dc.html",
+  "iPadProfitPortrait.dc.html",
+  "iPadProfitPortraitDark.dc.html",
+  "iPadSpending.dc.html",
+  "iPadSpendingDark.dc.html",
+  "iPadSpendingPortrait.dc.html",
+  "iPadSpendingPortraitDark.dc.html",
+  "Scan.dc.html",
+  "ScanRest.dc.html",
+  "CheckAndSave.dc.html",
+  "CheckAndSaveDark.dc.html",
+  "ReviewItem.dc.html",
+  "ReviewItemDark.dc.html",
+  "ReviewReading.dc.html",
+  "ReviewReadingDark.dc.html",
+  "ReviewCut.dc.html",
+  "ReviewCutDark.dc.html",
+  "ReviewForeign.dc.html",
+  "ReviewForeignDark.dc.html",
+  "ReviewForeignUSD.dc.html",
+  "ReviewForeignUSDDark.dc.html",
+  "NearbyAdd.dc.html",
+  "NearbyAddDark.dc.html",
+  "FoldScan.dc.html",
+  "iPadCheckAndSave.dc.html",
+  "iPadCheckAndSaveDark.dc.html",
+  "iPadCheckAndSavePortrait.dc.html",
+  "iPadCheckAndSavePortraitDark.dc.html",
+  "Rules.dc.html",
+  "RulesDark.dc.html",
+  "SpendingCategories.dc.html",
+  "SpendingCategoriesDark.dc.html",
+  "AutoCapture.dc.html",
+  "AutoCaptureDark.dc.html",
+  "AutoApplePay.dc.html",
+  "AutoApplePayDark.dc.html",
+  "AutoEmail.dc.html",
+  "AutoEmailDark.dc.html",
+  "Settings.dc.html",
+  "SettingsDark.dc.html",
+  "SettingsSelling.dc.html",
+  "SettingsSellingDark.dc.html",
+  "AddChannel.dc.html",
+  "AddChannelDark.dc.html",
+  "Household.dc.html",
+  "HouseholdDark.dc.html",
+  "Export.dc.html",
+  "ExportDark.dc.html",
   "BookExport.dc.html",
   "BookExportDark.dc.html",
   "BookImport.dc.html",
   "BookImportDark.dc.html",
-  "ShareItem.dc.html",
-  "ShareItemReading.dc.html",
-  "ShareItemFailed.dc.html",
-  "ShareItemDark.dc.html",
-  "ShareItemReadingDark.dc.html",
-  "ShareItemFailedDark.dc.html",
-  "iPadHomePortrait.dc.html",
-  "iPadTransactionsPortrait.dc.html",
-  "iPadSpendingPortrait.dc.html",
-  "iPadWalletPortrait.dc.html",
-  "iPadBelongingsPortrait.dc.html",
-  "iPadBudgetPortrait.dc.html",
-  "iPadSettingsPortrait.dc.html",
-  "iPadNetWorthPortrait.dc.html",
-  "iPadProfitPortrait.dc.html",
-  "iPadBuyAdvicePortrait.dc.html",
-  "iPadCheckAndSavePortrait.dc.html",
-  "iPadAddItemPortrait.dc.html",
-  "iPadHomePortraitDark.dc.html",
-  "iPadTransactionsPortraitDark.dc.html",
-  "iPadSpendingPortraitDark.dc.html",
-  "iPadWalletPortraitDark.dc.html",
-  "iPadBelongingsPortraitDark.dc.html",
-  "iPadBudgetPortraitDark.dc.html",
-  "iPadSettingsPortraitDark.dc.html",
-  "iPadNetWorthPortraitDark.dc.html",
-  "iPadProfitPortraitDark.dc.html",
-  "iPadBuyAdvicePortraitDark.dc.html",
-  "iPadCheckAndSavePortraitDark.dc.html",
-  "iPadAddItemPortraitDark.dc.html",
+  "FoldApplePay.dc.html",
+  "FoldApplePayDark.dc.html",
+  "FoldSettings.dc.html",
+  "FoldSettingsDark.dc.html",
+  "FoldSettingsUpright.dc.html",
+  "FoldSettingsUprightDark.dc.html",
   "iPadSettings.dc.html",
-  "iPadProfit.dc.html",
-  "iPadCheckAndSave.dc.html",
-  "iPadAddItem.dc.html",
-  "iPadWalletDark.dc.html",
-  "iPadBudgetDark.dc.html",
   "iPadSettingsDark.dc.html",
-  "iPadProfitDark.dc.html",
-  "iPadCheckAndSaveDark.dc.html",
-  "iPadAddItemDark.dc.html"
+  "iPadSettingsPortrait.dc.html",
+  "iPadSettingsPortraitDark.dc.html",
+  "ApplePayConfirm.dc.html",
+  "ApplePayConfirmDark.dc.html",
+  "ApplePayCategory.dc.html",
+  "ApplePayCategoryDark.dc.html",
+  "Assistant.dc.html",
+  "AssistantDark.dc.html",
+  "Notifications.dc.html",
+  "NotificationsDark.dc.html",
+  "Warranty.dc.html",
+  "WarrantyDark.dc.html",
+  "Widgets.dc.html",
+  "Siri.dc.html",
+  "Foundations.dc.html",
+  "FoundationsDark.dc.html",
+  "Pipeline.dc.html"
  ],
  "pages": [],
- "title": "Mochi — Personal finance redesign"
+ "title": "Mochi — Selling app"
 }

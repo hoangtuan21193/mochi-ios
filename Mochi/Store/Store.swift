@@ -29,7 +29,12 @@ final class Store {
     init(data: AppData = .empty) {
         self.data = data
         load()
+        // A book that could not be read is left on disk as it is until the
+        // user acts: starting the ledger here would write the empty book over
+        // it at once, and the next launch would open that without a word.
+        guard !loadFailed else { return }
         startLedgerIfNeeded()
+        openSellerBook()
         if !isEmptyBook { takeMonthlySnapshotIfDue() }
     }
 
@@ -41,6 +46,7 @@ final class Store {
     /// "+¥1,000" / "-¥1,000": a flow or a change, not a balance.
     func signed(_ amount: Int) -> String { currency.signed(amount) }
     func short(_ amount: Int) -> String { currency.short(amount) }
+    func shortWithSymbol(_ amount: Int) -> String { currency.shortWithSymbol(amount) }
 
     func setCurrency(_ c: Currency) {
         data.currency = c.rawValue
@@ -122,9 +128,18 @@ final class Store {
     func expectedProfit(_ item: Item, channelName: String, price: Int? = nil) -> Int {
         Finance.expectedProfit(item, channelName: channelName, price: price, data)
     }
+    /// The price to list `item` at on `channel` to make `targetProfit`; nil
+    /// when the channel's cut leaves nothing.
+    func listPrice(_ item: Item, shipping: Int, targetProfit: Int, on channel: SalesChannel) -> Int? {
+        Finance.listPrice(buyPrice: item.cost, shipping: shipping, targetProfit: targetProfit,
+                          channel: channel, pointRate: item.pointRateOverride)
+    }
     /// The points the same sale would credit; 0 on a cash channel.
     func expectedPoints(_ item: Item, channelName: String, price: Int? = nil) -> Int {
         Finance.expectedPoints(item, channelName: channelName, price: price, data)
+    }
+    func pointBonus(_ item: Item, channelName: String, price: Int) -> Int {
+        Finance.pointBonus(item, channelName: channelName, price: price, data)
     }
 
     /// What an item made, or is expected to make, in cash: the sale as it was
@@ -132,12 +147,6 @@ final class Store {
     /// The one place a row works out an item's profit, so no screen does the
     /// subtraction itself and none of them can disagree.
     func profit(_ item: Item) -> Int { Finance.profit(item, data) }
-
-    /// The points selling it would credit. Nothing on a cash channel, and
-    /// nothing once it is sold — a sold item's points are in its record.
-    func pointsOnSale(_ item: Item) -> Int {
-        item.isSold ? 0 : Finance.expectedPoints(item, channelName: item.plannedChannel, data)
-    }
 
     // MARK: - Derived totals
 
@@ -158,6 +167,12 @@ final class Store {
     var unbilledCharges: Int { Finance.unbilledCharges(data) }
 
     var liquidation: Int { Finance.liquidation(data) }
+    /// Things kept to use, at their worth: net worth's own line for them.
+    var keptAtWorth: Int { Finance.keptAtWorth(data) }
+    /// What Track as a belonging says before Save.
+    func belongingEffect(of t: Transaction, worth: Int, toResell: Bool) -> Finance.BelongingEffect {
+        Finance.belongingEffect(transaction: t, worth: worth, toResell: toResell, data)
+    }
     var inventoryCost: Int { Finance.inventoryCost(data) }
     var expectedProfit: Int { Finance.unrealizedProfit(data) }
     /// What the stock would pay back in points, for the stock planned to go to
@@ -170,9 +185,6 @@ final class Store {
     var typedCardDebt: Int { Finance.typedCardDebt(data) }
     var monthlyCommitments: (income: Int, bills: Int) { Finance.monthlyCommitments(data) }
 
-    var loansOwedToYou: Int { Finance.loansOwedToYou(data) }
-    var loansYouOwe: Int { Finance.loansYouOwe(data) }
-
     /// Assets − liabilities, if everything were sold and settled. Long-term
     /// health; not the headline.
     var netWorth: Finance.NetWorth { Finance.netWorth(data) }
@@ -184,19 +196,12 @@ final class Store {
     /// (decision #36); the moves and Coming up still start from its cash.
     var safeToSpend: Finance.SafeToSpend { Finance.safeToSpend(data, horizon: horizon) }
 
-    /// Home's headline: what you have, from the sources picked in Settings.
+    /// The money you have: bank, cash and marketplace balances.
     var holdings: Finance.Holdings { Finance.holdings(data) }
-    var holdingSources: [Finance.HoldingSource] { Finance.holdingSources(data) }
     /// What the cards take this round, and what is left once they are paid.
     var cardsDue: Int { Finance.cardsDue(data, today: .now) }
     var leftAfterCards: Int { Finance.leftAfterCards(data, today: .now) }
 
-    func setHoldingSource(_ source: Finance.HoldingSource, counted: Bool) {
-        var set = Set(holdingSources.map(\.rawValue))
-        if counted { set.insert(source.rawValue) } else { set.remove(source.rawValue) }
-        data.holdingSources = Finance.HoldingSource.allCases.map(\.rawValue).filter(set.contains)
-        save()
-    }
     /// What moves cash between now and the horizon, soonest first.
     var upcoming: [Finance.ScheduledEvent] { Finance.events(data, from: .now, to: horizon.end(data, today: .now)) }
     /// The same movements as the list reads them: cards on one line, plans on
@@ -210,8 +215,37 @@ final class Store {
     var paymentsDue: [Finance.DueDay] {
         Finance.paymentsDue(data, to: horizon.end(data, today: .now))
     }
+    /// "Rakuten Card and SMBC Card on 26 Dec: ¥142,300. Cash left once the
+    /// cards are paid: ¥125,834." — what is paid next, every name of the day
+    /// under the day's one amount, and the figure Home shows under its cards.
+    /// Ask Mochi and Siri say it alike. The running balance of the day is not
+    /// said: it leaves marketplace money out until it is withdrawn, and read
+    /// as contradicting Home.
+    func nextPaymentLine(_ day: Finance.DueDay) -> String {
+        let paid = String(localized: "\(day.names.formatted(.list(type: .and))) on \(day.date.formatted(.dateTime.day().month(.abbreviated))): \(format(-day.amount)).")
+        return [paid, cardsLeftLine.map { $0 + "." }].compactMap { $0 }.joined(separator: " ")
+    }
+    /// nil while no card is due this round.
+    var cardsLeftLine: String? {
+        cardsDue > 0 ? String(localized: "Cash left once the cards are paid: \(format(leftAfterCards))") : nil
+    }
+
+    /// "Bank and cash after: ¥X" for one day of `paymentsDue`, naming what
+    /// that figure counts as coming in first — the payment
+    /// notification says it in one sentence, without the rows that show it.
+    func balanceAfterLine(_ day: Finance.DueDay) -> String {
+        let after = String(localized: "Bank and cash after: \(format(day.balanceAfter))")
+        let income = Finance.incomeCounted(through: day.date, data)
+        guard !income.isEmpty else { return after + "." }
+        let named = income.map {
+            String(localized: "\($0.label) on \($0.date.formatted(.dateTime.day().month(.abbreviated))) (\(format($0.amount)))")
+        }.joined(separator: ", ")
+        return String(localized: "\(after), counting \(named).")
+    }
     /// How much more cash has to be found before the horizon, and by when.
-    var shortfall: (amount: Int, from: Date)? { Finance.shortfall(paymentsDue) }
+    /// Measured against the safety reserve (decision #45): the reserve is
+    /// the floor the household means to keep, so going under it is short.
+    var shortfall: (amount: Int, from: Date)? { Finance.shortfall(paymentsDue, reserve: data.safetyBuffer) }
 
     /// Month by month, oldest first — what Stats draws.
     func history(months: Int = 12) -> [Finance.MonthPoint] { Finance.history(data, months: months) }
@@ -226,16 +260,34 @@ final class Store {
         Finance.items(data, status: status, period: period, sort: sort, search: search)
     }
     func daysHeld(_ item: Item) -> Int? { Finance.daysHeld(item) }
-    var resale: Finance.ResaleBusiness { Finance.resaleBusiness(data) }
+    /// Days of cover left on an item's warranty (below 0 once it has ended); nil with none recorded.
+    func warrantyDaysLeft(_ item: Item, today: Date = .now) -> Int? {
+        item.warrantyUntil.map { Finance.warrantyDaysLeft(until: $0, today: today) }
+    }
 
+    /// "Ended", "120 days", "1 year 6 months".
+    func warrantyLeftLine(_ item: Item, today: Date = .now) -> String {
+        guard let until = item.warrantyUntil, let days = warrantyDaysLeft(item, today: today) else { return "" }
+        if days < 0 { return String(localized: "Ended") }
+        let left = Finance.warrantyLeft(until: until, today: today)
+        guard left.years > 0 else { return String(localized: "\(days) days") }
+        return [String(localized: "\(left.years) years"), left.months > 0 ? String(localized: "\(left.months) months") : nil]
+            .compactMap { $0 }.joined(separator: " ")
+    }
     func cycle(for card: CreditCard) -> Finance.CardCycle { Finance.cycle(for: card, data) }
 
     /// Nothing of the user's own yet. The ¥0 marketplace wallets a fresh
     /// install seeds do not count — they are configuration wearing a wallet's
     /// clothes.
+    /// Nothing typed into the book yet. Every list that holds money or a plan
+    /// counts: a book of ¥0 wallets and a month of transactions is a real
+    /// book, and "Load a sample book" would write over it.
     var isEmptyBook: Bool {
         data.wallets.allSatisfy { $0.balance == 0 } && data.cards.isEmpty
             && data.items.isEmpty && installments.isEmpty
+            && (data.transactions ?? []).isEmpty && (data.recurring ?? []).isEmpty
+            && data.loans.isEmpty && (data.investments ?? []).isEmpty && data.pointWallets.isEmpty
+            && (data.goals ?? []).isEmpty && (data.budgets ?? []).isEmpty
     }
 
     // MARK: - Instalment plans
@@ -269,7 +321,13 @@ final class Store {
         installments.first { $0.itemID == item.id }
     }
 
-    func addInstallment(_ plan: Installment) {
+    /// false, and nothing added, when the name is already an account's: a
+    /// plan's debits are moves into its name (`Finance.duePostings`).
+    @discardableResult
+    func addInstallment(_ plan: Installment) -> Bool {
+        var plan = plan
+        plan.name = plan.name.trimmingCharacters(in: .whitespaces)
+        guard !plan.name.isEmpty, !isAccountNameTaken(plan.name) else { return false }
         var list = installments
         list.append(plan)
         data.installments = list
@@ -278,13 +336,20 @@ final class Store {
                              String(localized: "\(plan.months) months")),
             amount: 0, kind: "x")
         save()
+        return true
     }
 
+    /// A rename carries the debits already booked into the plan with it.
     func updateInstallment(_ plan: Installment) {
-        guard let ix = installments.firstIndex(where: { $0.id == plan.id }) else { return }
+        var plan = plan
+        plan.name = plan.name.trimmingCharacters(in: .whitespaces)
+        guard !plan.name.isEmpty, let ix = installments.firstIndex(where: { $0.id == plan.id }),
+              !isAccountNameTaken(plan.name, except: plan.id) else { return }
+        let oldName = installments[ix].name
         var list = installments
         list[ix] = plan
         data.installments = list
+        renameAccount(oldName, to: plan.name)
         save()
     }
 
@@ -296,58 +361,34 @@ final class Store {
         save()
     }
 
-    /// Days from today to the next time that day-of-month comes round. A bill
-    /// due on the 4th read on the 27th is next month's, not three weeks ago.
-    func daysUntilDue(_ day: Int) -> Int {
-        let cal = Calendar.current
-        let today = cal.startOfDay(for: Date())
-        for month in 0...1 {
-            guard let base = cal.date(byAdding: .month, value: month, to: today),
-                  let range = cal.range(of: .day, in: .month, for: base) else { continue }
-            var parts = cal.dateComponents([.year, .month], from: base)
-            // A card due on the 31st still bills in February — clamp to the month.
-            parts.day = min(day, range.count)
-            guard let candidate = cal.date(from: parts) else { continue }
-            let start = cal.startOfDay(for: candidate)
-            if start >= today {
-                return cal.dateComponents([.day], from: today, to: start).day ?? 0
-            }
-        }
-        return 0
-    }
-
     /// "in 5 days" / "tomorrow" / "today" — urgency reads faster than a date.
-    func dueLabel(_ day: Int) -> String {
-        switch daysUntilDue(day) {
+    /// Counted to the date printed beside it (a card's `statementDue`), which
+    /// the business calendar has already moved off a weekend.
+    func dueLabel(_ date: Date) -> String {
+        switch Finance.daysUntil(date, today: .now) {
         case 0: return String(localized: "due today")
         case 1: return String(localized: "due tomorrow")
         case let n: return String(localized: "in \(n) days")
         }
     }
 
-    /// Cards in the order the money actually leaves: soonest bill first, and
-    /// paid-off cards last so they stop competing for attention.
-    var cardsByUrgency: [CreditCard] {
-        data.cards.sorted {
-            if ($0.debt > 0) != ($1.debt > 0) { return $0.debt > 0 }
-            return daysUntilDue($0.dueDay) < daysUntilDue($1.dueDay)
-        }
-    }
+    /// The same for a day of the month not yet on any card (the new-card
+    /// form): counted to the business day the debit would leave.
+    func dueLabel(day: Int) -> String { dueLabel(Finance.nextDebit(day: day, today: .now)) }
 
 
     // MARK: - Items
 
-    // Items never move money on their own. Wallet balances and card debt are
-    // typed in by hand from the bank and the statement — the book has too many
-    // outgoings that are not resale stock for a sale or a purchase to be trusted to
-    // keep a balance right. Buying and selling are recorded in Activity as
-    // events (kind "x"), not as movements.
+    // Since the book keeps transactions (decision #12, replacing #1), buying a
+    // belonging books an asset on the account that paid, and a sale books
+    // income in the account it landed in. Before `ledgerStart` neither moves
+    // anything: those balances were typed with the purchase already in them.
 
     func addItem(_ item: Item) {
         data.items.insert(item, at: 0)
         bookPurchase(of: item)
         log(date: item.boughtOn, label: item.name, detail: metaLine(String(localized: "Bought"), item.cardName),
-            amount: -item.buyPrice, kind: "x")
+            amount: -item.cost, kind: "x")
         save()
     }
 
@@ -359,79 +400,104 @@ final class Store {
             history.append(ValuePoint(date: .now, value: item.estimatedPrice))
             item.valueHistory = history
         }
+        let before = data.items[ix]
         data.items[ix] = item
-        syncPurchase(of: item)
+        syncPurchase(of: item, was: before)
         save()
     }
 
-    /// Only the record goes; no balance or debt was ever tied to it.
+    /// What goes with items taken out of the book, by deleting one or by
+    /// undoing the import that wrote them. The plan that paid stays — the
+    /// debt does not leave with the record — but no longer points at them.
+    func unlinkItems(_ gone: Set<String>) {
+        guard !gone.isEmpty else { return }
+        data.installments = data.installments?.map { var p = $0; if let id = p.itemID, gone.contains(id) { p.itemID = nil }; return p }
+        if let list = data.transactions { data.transactions = Transaction.unlinking(list, gone: gone) }
+    }
+
+    /// The record goes. A purchase typed with the item goes with it; money
+    /// the book learned of from outside, and a sale's payout, stay, because
+    /// they happened whether or not the item is tracked.
     func deleteItem(_ item: Item) {
         guard let ix = data.items.firstIndex(where: { $0.id == item.id }) else { return }
-        data.items.remove(at: ix)
-        // The plan that paid for it stays — the debt does not leave with the
-        // record — but it no longer points at an item that is not there.
-        if var list = data.installments,
-           let pix = list.firstIndex(where: { $0.itemID == item.id }) {
-            list[pix].itemID = nil
-            data.installments = list
-        }
-        // The purchase was booked with the item; it goes with it.
-        data.transactions?.removeAll { $0.itemID == item.id }
+        let gone = data.items.remove(at: ix)
+        handPurchaseOn(from: gone)
+        unlinkItems([item.id])
         log(label: item.name, detail: String(localized: "Item deleted"), amount: 0, kind: "x")
         save()
     }
 
-    /// Confirming a sale records what it fetched. The proceeds are the user's
-    /// to type into a wallet when the marketplace actually pays out.
-    func sell(_ item: Item, channelName: String, price: Int? = nil, into wallet: String? = nil) {
-        guard let ix = data.items.firstIndex(where: { $0.id == item.id }) else { return }
-        let listed = price ?? item.estimatedPrice
-        var copy = item
-        copy.estimatedPrice = listed
-        let net = netProceeds(copy, channelName: channelName)
-        data.items[ix].sale = SaleRecord(price: listed, channel: channelName, net: net,
-                                         date: .now, shipping: shipping(item))
-        if let wallet, !wallet.isEmpty {
-            var list = data.transactions ?? []
-            list.append(Transaction(date: .now, amount: net, kind: .income, account: wallet,
-                                    merchant: channelName, note: item.name, itemID: item.id))
-            data.transactions = list
+    /// What deleting the item does to the money, said before the button.
+    func deleteItemOutcome(_ item: Item) -> String {
+        let lot = lotParts(of: item)
+        if lot.count > 1, let t = (data.transactions ?? []).first(where: { t in
+            t.kind == .asset && lot.contains { $0.id == t.itemID } }) {
+            return t.purchaseGoesWithItem
+                ? String(localized: "Its \(format(item.cost)) share of the purchase on \(t.account) comes out of the book. The other parts stay.")
+                : String(localized: "Only this part goes. The purchase on \(t.account) and its other parts stay.")
         }
-        log(label: item.name, detail: String(localized: "Sold · \(channelName)"), amount: net, kind: "x")
-        save()
-    }
-
-    func unsell(_ item: Item) {
-        guard let ix = data.items.firstIndex(where: { $0.id == item.id }),
-              let sale = data.items[ix].sale else { return }
-        data.items[ix].sale = nil
-        data.transactions?.removeAll { $0.itemID == item.id && $0.kind == .income }
-        log(label: item.name, detail: String(localized: "Sale undone · \(sale.channel)"), amount: -sale.net, kind: "x")
-        save()
-    }
-
-    /// Items bought on a card in a calendar month, newest first, with what they
-    /// came to. The statement a card sends is a month of purchases, so this is
-    /// the view to check it against. Sold items still count: the card was charged.
-    func purchases(on card: CreditCard, in month: Date) -> (items: [Item], total: Int) {
-        let cal = Calendar.current
-        let items = data.items
-            .filter { $0.cardName == card.name && cal.isDate($0.boughtOn, equalTo: month, toGranularity: .month) }
-            .sorted { $0.boughtOn > $1.boughtOn }
-        return (items, items.reduce(0) { $0 + $1.buyPrice })
+        let linked = (data.transactions ?? []).filter { $0.itemID == item.id }
+        var parts: [String] = []
+        for t in linked where t.kind == .asset {
+            parts.append(t.purchaseGoesWithItem
+                ? String(localized: "The \(format(-t.amount)) purchase on \(t.account) comes out of the book.")
+                : String(localized: "The \(format(-t.amount)) spend on \(t.account) stays, back in To review."))
+        }
+        for t in linked where t.kind == .income {
+            parts.append(String(localized: "The sale's \(format(t.amount)) stays in \(t.account)."))
+        }
+        if (data.installments ?? []).contains(where: { $0.itemID == item.id }) {
+            parts.append(String(localized: "Its instalment plan stays in Money — the lender is still owed either way."))
+        }
+        return parts.isEmpty ? String(localized: "Only the record goes. No account changes.") : parts.joined(separator: " ")
     }
 
     // MARK: - Wallets
 
-    func addWallet(_ wallet: Wallet) { data.wallets.append(wallet); save() }
+    /// false, and nothing added, when the name is already an account's.
+    @discardableResult
+    func addWallet(_ wallet: Wallet) -> Bool {
+        guard !isAccountNameTaken(wallet.name) else { return false }
+        data.wallets.append(wallet)
+        save()
+        return true
+    }
+
+    /// Accounts are joined to their transactions, bills and plans by name, so
+    /// two of one name would share every transaction and could never be
+    /// pulled apart again. Compared trimmed and ignoring case, across
+    /// wallets, cards, point wallets and plans. `id` is the account being
+    /// edited, which may keep its own name — even one another account shares
+    /// already (an old or merged book), or that account could not be saved
+    /// at all, not even for a balance correction, until it was renamed.
+    func isAccountNameTaken(_ name: String, except id: String? = nil) -> Bool {
+        let key = Store.accountKey(name)
+        guard !key.isEmpty else { return false }
+        let all: [(id: String, name: String)] =
+            data.wallets.map { ($0.id, $0.name) } + data.cards.map { ($0.id, $0.name) }
+            + data.pointWallets.map { ($0.id, $0.name) } + (data.installments ?? []).map { ($0.id, $0.name) }
+        if let id, all.contains(where: { $0.id == id && Store.accountKey($0.name) == key }) { return false }
+        return all.contains { $0.id != id && Store.accountKey($0.name) == key }
+    }
+
+    /// The one line said under a name field when the name cannot be used.
+    func accountNameProblem(_ name: String, except id: String? = nil) -> String? {
+        isAccountNameTaken(name, except: id)
+            ? String(localized: "\(name.trimmingCharacters(in: .whitespaces)) is already an account. Two with one name would share every transaction.")
+            : nil
+    }
+
+    private static func accountKey(_ name: String) -> String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines).folding(options: [.caseInsensitive, .widthInsensitive], locale: nil)
+    }
 
     /// `wallet.balance` here is what the user typed as the balance today. The
     /// opening figure stays; the difference is booked as an adjustment, so the
     /// transactions still explain the rest.
     func updateWallet(_ wallet: Wallet, oldName: String) {
-        guard let ix = data.wallets.firstIndex(where: { $0.id == wallet.id }) else { return }
-        let current = Finance.balance(of: data.wallets[ix], data)
-        let delta = wallet.balance - current
+        guard let ix = data.wallets.firstIndex(where: { $0.id == wallet.id }),
+              !isAccountNameTaken(wallet.name, except: wallet.id) else { return }
+        let delta = Finance.balanceAdjustment(for: data.wallets[ix], typed: wallet.balance, data)
         var kept = wallet
         kept.balance = data.wallets[ix].balance
         data.wallets[ix] = kept
@@ -447,22 +513,30 @@ final class Store {
         save()
     }
 
+    /// What named the wallet — a card or plan paid from it, a bill, a
+    /// rule, a marketplace paying out to it — is unlinked, so nothing is
+    /// posted from an account that is not there. Its transactions stay.
     func deleteWallet(_ wallet: Wallet) {
         data.wallets.removeAll { $0.id == wallet.id }
+        renameAccount(wallet.name, to: "")
         log(label: wallet.name, detail: String(localized: "Wallet removed"), amount: -wallet.balance, kind: "out")
         save()
     }
 
     /// Wallet to wallet. The source loses the full amount, the destination
     /// receives amount − fee (¥210 for a Mercari/Rakuma bank withdrawal).
+    /// A fee as large as the amount would book a move backwards.
     func transfer(from: String, to: String, amount: Int, fee: Int, on date: Date = .now) {
-        guard from != to, amount > 0 else { return }
+        guard !from.isEmpty, !to.isEmpty, from != to, amount > 0, fee >= 0, fee < amount else { return }
+        let isPayout = data.wallets.contains { $0.name == from && $0.isMarketplace }
         var list = data.transactions ?? []
-        list.append(Transaction(date: date, amount: amount - fee, kind: .move, account: from, toAccount: to,
+        list.append(Transaction(date: date, amount: Finance.transferArrives(amount: amount, fee: fee), kind: .move, account: from, toAccount: to,
                                 merchant: String(localized: "Transfer")))
         if fee > 0 {
             list.append(Transaction(date: date, amount: -fee, kind: .spend, account: from,
-                                    merchant: String(localized: "Transfer fee"), category: "Other"))
+                                    merchant: String(localized: "Transfer fee"),
+                                    // Taking money off a marketplace is a cost of selling.
+                                    category: isPayout ? "Selling fees" : "Other", business: isPayout ? true : nil))
         }
         data.transactions = list
         let detail = fee > 0 ? String(localized: "\(from) → \(to) · fee \(format(fee))") : "\(from) → \(to)"
@@ -472,11 +546,22 @@ final class Store {
 
     // MARK: - Point wallets
 
-    func addPointWallet(_ pw: PointWallet) { data.pointWallets.append(pw); save() }
+    func addPointWallet(_ pw: PointWallet) {
+        guard !isAccountNameTaken(pw.name) else { return }
+        data.pointWallets.append(pw)
+        save()
+    }
 
+    /// `pw.points` here is the balance typed today, as the row shows it. The
+    /// transactions booked to the wallet stay with it through a rename, and
+    /// the opening figure is set so they still add up to what was typed.
     func updatePointWallet(_ pw: PointWallet, oldName: String) {
-        guard let ix = data.pointWallets.firstIndex(where: { $0.id == pw.id }) else { return }
-        data.pointWallets[ix] = pw
+        guard let ix = data.pointWallets.firstIndex(where: { $0.id == pw.id }),
+              !isAccountNameTaken(pw.name, except: pw.id) else { return }
+        if oldName != pw.name { renameAccount(oldName, to: pw.name) }
+        var kept = pw
+        kept.points = pw.points - Finance.effect(on: pw.name, data)
+        data.pointWallets[ix] = kept
         save()
     }
 
@@ -491,6 +576,8 @@ final class Store {
     /// opening entry, so the activity log explains where the debt came from.
     func addCard(_ card: CreditCard) {
         var card = card
+        card.name = card.name.trimmingCharacters(in: .whitespaces)
+        guard !card.name.isEmpty, !isAccountNameTaken(card.name) else { return }
         card.statementDate = Finance.cycle(for: card, data).lastClosing
         data.cards.append(card)
         if card.debt > 0 {
@@ -502,20 +589,38 @@ final class Store {
     /// Renaming a card carries the items bought on it, so their purchases stay
     /// attached to the debt they created.
     func updateCard(_ card: CreditCard, oldName: String) {
-        guard let ix = data.cards.firstIndex(where: { $0.id == card.id }) else { return }
-        let delta = card.debt - Finance.cycle(for: data.cards[ix], data).statementAmount
         var card = card
-        // A figure typed now is the statement that closed last, as of now.
-        if delta != 0 || card.closingDay != data.cards[ix].closingDay {
+        card.name = card.name.trimmingCharacters(in: .whitespaces)
+        guard !card.name.isEmpty, let ix = data.cards.firstIndex(where: { $0.id == card.id }),
+              !isAccountNameTaken(card.name, except: card.id) else { return }
+        let old = data.cards[ix]
+        let delta = card.debt - Finance.cycle(for: old, data).statementAmount
+        if delta != 0, card.closingDay == nil, data.ledgerStart != nil {
+            // Without a closing day the figure typed is what the card owes now,
+            // today's charges included; the cycle adds those on top again.
+            // Today's charges still carry the old name until renameAccount
+            // below, so they are measured under it.
+            var probe = card
+            probe.name = old.name
+            (card.debt, card.statementDate) = Finance.owedToday(probe, owed: card.debt, data)
+        } else if delta != 0 {
+            // A figure typed now is the statement that closed last, as of now.
             card.statementDate = Finance.cycle(for: card, data).lastClosing
+        } else if card.closingDay != old.closingDay {
+            // Only the closing day changed: the shown figure is the book's own
+            // sum under the old closing, so the anchor is rebuilt for the new
+            // one rather than saved as typed.
+            (card.debt, card.statementDate) = Finance.reanchored(old, closingDay: card.closingDay, data)
+        } else {
+            // The figure shown was the book's own sum, saved untouched: nothing
+            // was typed. Without a closing day that sum is the typed debt plus
+            // the charges since, and storing it as the debt counted those
+            // charges a second time on every save.
+            card.debt = old.debt
+            card.statementDate = old.statementDate
         }
         data.cards[ix] = card
-        if oldName != card.name {
-            for i in data.items.indices where data.items[i].cardName == oldName {
-                data.items[i].cardName = card.name
-            }
-            renameAccount(oldName, to: card.name)
-        }
+        if oldName != card.name { renameAccount(oldName, to: card.name) }
         if delta != 0 {
             log(label: card.name, detail: String(localized: "Debt corrected"), amount: delta, kind: delta > 0 ? "out" : "in")
         }
@@ -526,9 +631,6 @@ final class Store {
     /// their purchase can no longer add to a debt that does not exist.
     func deleteCard(_ card: CreditCard) {
         data.cards.removeAll { $0.id == card.id }
-        for i in data.items.indices where data.items[i].cardName == card.name {
-            data.items[i].cardName = ""
-        }
         // A bill that rode on this card now leaves cash on its own day.
         renameAccount(card.name, to: "")
         log(label: card.name, detail: String(localized: "Card removed"), amount: 0, kind: "x")
@@ -537,25 +639,53 @@ final class Store {
 
     // MARK: - Owners
 
-    func addOwner(_ owner: Owner) { data.owners.append(owner); save() }
+    /// Pickers find an owner by name, so a second "Mai" could never be
+    /// chosen. Compared as account names are: trimmed, case and width folded.
+    func isOwnerNameTaken(_ name: String, except id: String? = nil) -> Bool {
+        let key = Store.accountKey(name)
+        return !key.isEmpty && data.owners.contains { $0.id != id && Store.accountKey($0.name) == key }
+    }
 
-    func updateOwner(_ owner: Owner) {
-        guard let ix = data.owners.firstIndex(where: { $0.id == owner.id }) else { return }
+    /// false, and nothing saved, for a blank name or one another owner has.
+    @discardableResult
+    func addOwner(_ owner: Owner) -> Bool {
+        var owner = owner
+        owner.name = owner.name.trimmingCharacters(in: .whitespaces)
+        guard !owner.name.isEmpty, !isOwnerNameTaken(owner.name) else { return false }
+        data.owners.append(owner)
+        save()
+        return true
+    }
+
+    @discardableResult
+    func updateOwner(_ owner: Owner) -> Bool {
+        var owner = owner
+        owner.name = owner.name.trimmingCharacters(in: .whitespaces)
+        guard !owner.name.isEmpty, !isOwnerNameTaken(owner.name, except: owner.id),
+              let ix = data.owners.firstIndex(where: { $0.id == owner.id }) else { return false }
         data.owners[ix] = owner
         save()
+        return true
     }
 
     /// "Me" is structural — the drawdown splits mine / on behalf by it — and an
     /// owner still holding cards or wallets cannot be removed without orphaning
     /// them. Returns the reason it refused, or nil on success.
     @discardableResult
-    func deleteOwner(_ owner: Owner) -> String? {
+    /// Why an owner cannot be deleted yet; nil when it can. Asked before the
+    /// confirming alert, so the alert never offers a delete that is refused.
+    func ownerDeleteRefusal(_ owner: Owner) -> String? {
         if owner.id == "me" { return String(localized: "\"Me\" cannot be removed.") }
         let cards = data.cards.filter { $0.ownerID == owner.id }.count
         let wallets = data.wallets.filter { $0.ownerID == owner.id }.count
         if cards + wallets > 0 {
             return String(localized: "\(owner.name) still holds \(cards) cards and \(wallets) wallets. Move or delete those first.")
         }
+        return nil
+    }
+
+    func deleteOwner(_ owner: Owner) -> String? {
+        if let why = ownerDeleteRefusal(owner) { return why }
         data.owners.removeAll { $0.id == owner.id }
         save()
         return nil
@@ -563,20 +693,80 @@ final class Store {
 
     // MARK: - Channels
 
-    func addChannel(_ ch: SalesChannel) { data.channels.append(ch); save() }
+    /// Items name their planned channel, and pickers resolve a name to the
+    /// first channel that has it: a second "Mercari" could never be picked.
+    func isChannelNameTaken(_ name: String, except id: String? = nil) -> Bool {
+        let key = Store.accountKey(name)
+        return !key.isEmpty && data.channels.contains { $0.id != id && Store.accountKey($0.name) == key }
+    }
 
-    func updateChannel(_ ch: SalesChannel, oldName: String) {
-        guard let ix = data.channels.firstIndex(where: { $0.id == ch.id }) else { return }
+    /// false, and nothing saved, for a blank name or one another channel has.
+    @discardableResult
+    func addChannel(_ ch: SalesChannel) -> Bool {
+        var ch = ch
+        ch.name = ch.name.trimmingCharacters(in: .whitespaces)
+        guard !ch.name.isEmpty, !isChannelNameTaken(ch.name) else { return false }
+        data.channels.append(ch)
+        save()
+        return true
+    }
+
+    /// Sales made through this channel, the ones that came back included.
+    func sales(through ch: SalesChannel) -> Int {
+        data.items.reduce(0) { n, i in n + (([i.sale].compactMap { $0 }) + (i.pastSales ?? [])).filter { $0.channel == ch.name }.count }
+    }
+
+    /// Refuses (false) a rename onto another channel's name, which would
+    /// merge their items with no way to pull them apart; and money turned to
+    /// points, or back, once anything sold there: a sale is told by its
+    /// channel, so its cash profit would become a loss overnight.
+    @discardableResult
+    func updateChannel(_ ch: SalesChannel, oldName: String) -> Bool {
+        var ch = ch
+        ch.name = ch.name.trimmingCharacters(in: .whitespaces)
+        guard !ch.name.isEmpty, !isChannelNameTaken(ch.name, except: ch.id),
+              let ix = data.channels.firstIndex(where: { $0.id == ch.id }),
+              ch.isPoints == data.channels[ix].isPoints || sales(through: data.channels[ix]) == 0 else { return false }
         data.channels[ix] = ch
         if oldName != ch.name {
             for i in data.items.indices where data.items[i].plannedChannel == oldName {
                 data.items[i].plannedChannel = ch.name
             }
+            // A sale finds its channel by name: left on the old one, a points
+            // sale would read as cash profit and a payout's account be forgotten.
+            for i in data.items.indices where data.items[i].sale?.channel == oldName {
+                data.items[i].sale?.channel = ch.name
+            }
+            for i in data.items.indices {
+                data.items[i].pastSales = data.items[i].pastSales?.map { var s = $0; if s.channel == oldName { s.channel = ch.name }; return s }
+            }
+            if var txs = data.transactions {
+                for i in txs.indices where txs[i].kind == .income && txs[i].itemID != nil && txs[i].merchant == oldName {
+                    txs[i].merchant = ch.name
+                }
+                data.transactions = txs
+            }
+            // Undo of an import removes the channels it made by name.
+            if var batches = data.importBatches {
+                for j in batches.indices {
+                    batches[j].createdChannels = batches[j].createdChannels?.map { $0 == oldName ? ch.name : $0 }
+                }
+                data.importBatches = batches
+            }
         }
         save()
+        return true
+    }
+
+    /// Sold belongings paid in points through this channel. Without the
+    /// channel their points would be read as cash profit, so it cannot go.
+    func pointsSales(through ch: SalesChannel) -> Int {
+        guard ch.isPoints else { return 0 }
+        return data.items.filter { $0.sale?.channel == ch.name }.count
     }
 
     func deleteChannel(_ ch: SalesChannel) {
+        guard pointsSales(through: ch) == 0 else { return }
         data.channels.removeAll { $0.id == ch.id }
         save()
     }
@@ -587,6 +777,34 @@ final class Store {
         guard !data.categories.contains(where: { $0.name == category.name }) else { return }
         data.categories.append(category)
         save()
+    }
+
+    /// Items name their category, so a rename carries them along. false, and
+    /// nothing saved, when another category already has the name: the two
+    /// sets of items could not be told apart afterwards.
+    @discardableResult
+    func saveCategory(_ category: Category) -> Bool {
+        var category = category
+        category.name = category.name.trimmingCharacters(in: .whitespaces)
+        guard !category.name.isEmpty, !isCategoryNameTaken(category.name, except: category.id) else { return false }
+        if let ix = data.categories.firstIndex(where: { $0.id == category.id }) {
+            let old = data.categories[ix].name
+            data.categories[ix] = category
+            if old != category.name {
+                for i in data.items.indices where data.items[i].categoryName == old {
+                    data.items[i].categoryName = category.name
+                }
+            }
+        } else {
+            data.categories.append(category)
+        }
+        save()
+        return true
+    }
+
+    func isCategoryNameTaken(_ name: String, except id: String? = nil) -> Bool {
+        let key = name.trimmingCharacters(in: .whitespaces).lowercased()
+        return !key.isEmpty && data.categories.contains { $0.id != id && $0.name.lowercased() == key }
     }
 
     /// Names used by items that are not categories yet — what an import leaves
@@ -635,19 +853,48 @@ final class Store {
     }
 
     func deleteRecurring(_ r: Recurring) {
-        var list = recurring
-        list.removeAll { $0.id == r.id }
-        data.recurring = list
+        keepingMarks { data.recurring?.removeAll { $0.id == r.id } }
         save()
     }
 
-    /// Bills, transactions, cards and plans point at an account by name; a
-    /// rename carries them all along. Renaming to "" unlinks them.
+    /// Bills, transactions, cards, plans, belongings, investments, rules and
+    /// marketplaces point at an account by name; a rename carries them all
+    /// along. Renaming to "" unlinks all but the transactions, which keep the
+    /// name they were booked on (they happened there), and a marketplace's
+    /// payout account.
     func renameAccount(_ old: String, to new: String) {
         guard !old.isEmpty, old != new else { return }
+        let linked: String? = new.isEmpty ? nil : new
         if var list = data.recurring {
             for i in list.indices where list[i].paidBy == old { list[i].paidBy = new }
             data.recurring = list
+        }
+        // Belongings carry the name they were paid from — a card, or a wallet
+        // when a spend was made one — and editing one rewrites its purchase
+        // onto that name.
+        for i in data.items.indices where data.items[i].cardName == old { data.items[i].cardName = new }
+        for i in data.items.indices where data.items[i].sale?.payInto == old { data.items[i].sale?.payInto = linked }
+        for i in data.cards.indices where data.cards[i].payFrom == old { data.cards[i].payFrom = linked }
+        if var plans = data.installments {
+            for i in plans.indices where plans[i].payFrom == old { plans[i].payFrom = linked }
+            data.installments = plans
+        }
+        if var list = data.investments {
+            for i in list.indices where list[i].paidBy == old { list[i].paidBy = new }
+            data.investments = list
+        }
+        // A marketplace whose bank went stays a marketplace — its balance is
+        // still not spendable — so only a rename moves its payout.
+        if let linked {
+            for i in data.wallets.indices where data.wallets[i].payoutTo == old { data.wallets[i].payoutTo = linked }
+        }
+        if var list = data.rules {
+            for i in list.indices where list[i].account == old { list[i].account = linked }
+            data.rules = list
+        }
+        if var shared = data.household?.sharedAccounts, shared.contains(old) {
+            shared = shared.compactMap { $0 == old ? linked : $0 }
+            data.household?.sharedAccounts = shared
         }
         guard !new.isEmpty else { return }
         if var list = data.transactions {
@@ -656,11 +903,6 @@ final class Store {
                 if list[i].toAccount == old { list[i].toAccount = new }
             }
             data.transactions = list
-        }
-        for i in data.cards.indices where data.cards[i].payFrom == old { data.cards[i].payFrom = new }
-        if var plans = data.installments {
-            for i in plans.indices where plans[i].payFrom == old { plans[i].payFrom = new }
-            data.installments = plans
         }
     }
 
@@ -671,7 +913,7 @@ final class Store {
     /// One per month, taken when the app opens: the only way "richer or poorer
     /// than last month" can be answered from typed balances. Nothing to type.
     func takeMonthlySnapshotIfDue(today: Date = .now) {
-        let cal = Calendar.current
+        let cal = Calendar.book
         var list = data.snapshots ?? []
         if list.contains(where: { cal.isDate($0.date, equalTo: today, toGranularity: .month) }) { return }
         list.append(Finance.snapshot(data, today: today))
@@ -680,38 +922,28 @@ final class Store {
         save()
     }
 
-    // MARK: - Loans
+    // MARK: - Repayments booked before loans left the app
 
-    func addLoan(_ loan: Loan) { data.loans.append(loan); save() }
-
-    /// Recording a repayment shrinks the outstanding balance and, for yen loans
-    /// settled through a wallet, moves the cash too.
-    func repayLoan(_ loan: Loan, amount: Int, wallet walletName: String?) {
-        guard amount > 0, let ix = data.loans.firstIndex(where: { $0.id == loan.id }) else { return }
-        let paid = min(amount, data.loans[ix].amount)
-        data.loans[ix].amount -= paid
-        let text = loan.currency == "JPY" ? format(paid) : "\(paid.formatted()) ₫"
-        data.loans[ix].history.insert(
-            LoanEvent(date: .now, title: loan.direction > 0 ? "They paid back" : "You paid back", amount: text),
-            at: 0)
-
-        if let walletName, data.wallets.contains(where: { $0.name == walletName }) {
-            // They pay you back: cash in. You pay them back: cash out. Either
-            // way it is money you were owed or owed, not income or spending.
-            var list = data.transactions ?? []
-            list.append(loan.direction > 0
-                ? Transaction(date: .now, amount: paid, kind: .move, account: loan.person, toAccount: walletName, merchant: loan.person)
-                : Transaction(date: .now, amount: paid, kind: .move, account: walletName, toAccount: loan.person, merchant: loan.person))
-            data.transactions = list
-            log(label: loan.person, detail: loan.direction > 0 ? String(localized: "Loan repaid to you") : String(localized: "Loan repaid by you"),
-                amount: loan.direction > 0 ? paid : -paid, kind: loan.direction > 0 ? "in" : "out")
+    /// A repayment's transaction changed to `newValue` (nil: deleted). The
+    /// loan gets back what the repayment took and loses the new figure, and
+    /// its history line follows, so the cash and the loan never disagree.
+    func adjustRepayment(event id: String, to newValue: Int?) {
+        guard let ix = data.loans.firstIndex(where: { $0.history.contains { $0.id == id } }),
+              let ex = data.loans[ix].history.firstIndex(where: { $0.id == id }),
+              let was = data.loans[ix].history[ex].value else { return }
+        // Capped at what is owed once this repayment is given back: the
+        // event keeps what the loan really lost, so a later edit or delete
+        // returns exactly that and never more than was owed.
+        let now = min(max(0, newValue ?? 0), data.loans[ix].amount + was)
+        data.loans[ix].amount = data.loans[ix].amount + was - now
+        if newValue == nil {
+            data.loans[ix].history.remove(at: ex)
+        } else {
+            data.loans[ix].history[ex].value = now
+            // In the loan's own money: the book's symbol would mislabel another.
+            let code = data.loans[ix].currency
+            data.loans[ix].history[ex].amount = code == currency.code ? format(now) : Currency.foreign(Double(now), code: code)
         }
-        save()
-    }
-
-    func deleteLoan(_ loan: Loan) {
-        data.loans.removeAll { $0.id == loan.id }
-        save()
     }
 
     // MARK: - Ledger
@@ -725,11 +957,18 @@ final class Store {
     // MARK: - Demo data / reset
 
     func loadDemoData() {
+        // Whatever was here is kept first, as Erase keeps it.
+        keepTimedCopy()
         data = .sample
+        // After a failed load the unreadable file is already kept twice (the
+        // rescue copy and the timed copy above): the sample takes its place
+        // as Erase does, or nothing typed into it would ever be written.
+        loadFailed = false
+        lastWritten = nil
         // The sample starts 70 days back: its salary, bills, card payments
         // and plan debits are booked as if confirmed on their day, all but
-        // the last week's, which wait under Plan › Recurring › To confirm.
-        let lastWeek = Calendar.current.date(byAdding: .day, value: -7, to: .now)!
+        // the last week's, which wait under Money › Fixed costs › To confirm.
+        let lastWeek = Calendar.book.date(byAdding: .day, value: -7, to: .now)!
         for t in Finance.duePostings(data, through: .now, windowDays: 400) where t.date < lastWeek {
             confirmSchedule(t)
         }
@@ -740,9 +979,18 @@ final class Store {
     }
 
     /// Erase means erase: back to the fresh-install book, which is empty.
+    /// The book as it stood is kept first as a timed copy: today's daily copy
+    /// was taken before today's first change, so it is not the book being erased.
     func resetEverything() {
+        keepTimedCopy()
         data = .empty
+        loadFailed = false
+        lastWritten = nil
         save()
+        // As a fresh install does on its first launch: without a start date
+        // every purchase and sale would be taken as from before the ledger
+        // and book nothing until the next launch.
+        startLedgerIfNeeded()
     }
 
     // MARK: - Export
@@ -750,21 +998,28 @@ final class Store {
     enum ExportFormat: String, CaseIterable { case tsv, csv }
     enum ExportScope: String, CaseIterable { case all, forSale, sold }
 
+    /// One header per cell `exportText` writes: a postage cell with no header
+    /// once put every later value under the name of the one before it, and a
+    /// re-import read the postage as the sold price.
     static let exportColumns = ["Name", "Category", "Status", "Date", "Buy", "Bought from",
-                                "Card", "Est", "Channel", "Sold price", "Sold date", "Net",
-                                "Profit", "Accessories", "Condition", "Attributes"]
+                                "Card", "Worth", "Channel", "Shipping", "Sold price", "Sold date", "Net",
+                                "Profit", "Accessories", "Condition", "Attributes",
+                                // Last: a sheet with no header row is read in this order.
+                                "Quantity", "Purchase costs", "Lot"]
 
-    /// Everything an import can read, in reading order. Two more than Export
-    /// writes: Shipping and Points come in from a sheet but are not exported,
-    /// and leaving them out here made the screen say a column was ignored when
-    /// it had in fact been read.
+    /// Everything an import can read, in reading order. One more than Export
+    /// writes: Points comes in from a sheet but is not exported, and leaving
+    /// it out here made the screen say a column was ignored when it had in
+    /// fact been read.
     static let importColumns = ["Name", "Category", "Status", "Date", "Buy", "Bought from",
-                                "Card", "Points", "Est", "Channel", "Shipping",
+                                "Card", "Points", "Worth", "Channel", "Shipping",
                                 "Sold price", "Sold date", "Net", "Profit",
-                                "Accessories", "Condition", "Attributes"]
+                                "Accessories", "Condition", "Attributes",
+                                "Quantity", "Purchase costs", "Lot"]
 
     func exportText(format: ExportFormat, scope: ExportScope) -> String {
-        let df = DateFormatter(); df.dateFormat = "d/M/yyyy"
+        // POSIX: a phone set to 和暦 wrote the year as 8, which Import reads back as year 8.
+        let df = DateFormatter(); df.locale = Locale(identifier: "en_US_POSIX"); df.dateFormat = "d/M/yyyy"
         let rows = data.items.filter {
             switch scope {
             case .all: return true
@@ -781,14 +1036,17 @@ final class Store {
             return s.replacingOccurrences(of: "\t", with: " ")
         }
         let body = rows.map { i -> String in
-            let net = i.sale?.net ?? netProceeds(i, channelName: i.plannedChannel)
-            let status = i.isSold ? "sold" : (i.keep ? "keep" : "for sale")
+            let net = i.sale?.received ?? netProceeds(i, channelName: i.plannedChannel)
+            let status = i.isSold ? "sold" : (i.keep ? "to use" : "to sell")
             let cells: [Any] = [i.name, i.categoryName, status, df.string(from: i.boughtOn),
                                 i.buyPrice, i.boughtFrom, i.cardName, i.estimatedPrice, i.plannedChannel,
-                                i.sale?.shipping ?? shipping(i),
+                                // What was typed or paid, never the Settings default: written
+                                // out, a default would come back fixed on the item.
+                                (i.sale?.shipping ?? i.shippingFee).map { "\($0)" } ?? "",
                                 i.sale?.price ?? "", i.sale.map { df.string(from: $0.date) } ?? "",
-                                net, net - i.buyPrice, i.accessories, i.condition,
-                                i.attributes.map { "\($0[0])=\($0.count > 1 ? $0[1] : "")" }.joined(separator: "; ")]
+                                net, net - i.cost, i.accessories, i.condition,
+                                i.attributes.map { "\($0[0])=\($0.count > 1 ? $0[1] : "")" }.joined(separator: "; "),
+                                i.quantity ?? "", i.purchaseCosts ?? "", i.lotID ?? ""]
             return cells.map(cell).joined(separator: sep)
         }
         return ([Store.exportColumns.joined(separator: sep)] + body).joined(separator: "\n")
@@ -809,16 +1067,18 @@ final class Store {
         return dir.appendingPathComponent(fileName)
     }
 
-    /// True after `load` could not read the file. Saves still go to disk so the
-    /// app works, but the unreadable original has been copied aside first, so
-    /// one bad build cannot take the only copy down with it.
+    /// True after `load` could not read the file. Nothing is written while it
+    /// holds — not a typed spend, a shortcut, a shared page or the day's
+    /// rates — so mochi.json stays the file that failed, for a fixed build to
+    /// open. Restoring a copy, importing a book or erasing clears it; the
+    /// rescue copy is kept besides, in case one bad build is followed by another.
     private(set) var loadFailed = false
     /// What the file on disk holds, so a save that changes nothing (a form
     /// re-emitting the value it was given) does not write or make a daily copy.
     private var lastWritten: Data?
 
     func save() {
-        guard let url = localURL else { return }
+        guard !loadFailed, let url = localURL else { return }
         do {
             let blob = try JSONEncoder().encode(data)
             guard blob != lastWritten else { return }
@@ -844,12 +1104,16 @@ final class Store {
         } catch {
             // A corrupt or older file must not be lost: copy it aside before
             // anything can overwrite it, keep the in-memory book, say so.
+            // Stamped to the second, never reused: a rescue left from an
+            // earlier failure must not stop this one being kept.
             loadFailed = true
-            let rescue = url.deletingLastPathComponent().appendingPathComponent("mochi.unreadable.json")
+            let folder = url.deletingLastPathComponent()
+            let name = Store.rescueName(for: (try? Data(contentsOf: url)) ?? Data(), in: folder)
+            let rescue = folder.appendingPathComponent(name)
             if !FileManager.default.fileExists(atPath: rescue.path) {
                 try? FileManager.default.copyItem(at: url, to: rescue)
             }
-            saveError = String(localized: "Saved data could not be read, so this is an empty book. The old file is kept as mochi.unreadable.json. \(error.localizedDescription)")
+            saveError = String(localized: "Saved data could not be read, so this is an empty book and nothing is saved until you restore an earlier copy or erase. The old file is kept as \(name). \(error.localizedDescription)")
         }
     }
 
@@ -885,15 +1149,45 @@ final class Store {
         f.dateFormat = "yyyy-MM-dd-HHmm"
         return f
     }()
+    /// For a rescued unreadable book, which must never land on an old one.
+    private static let secondFormat: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd-HHmmss"
+        return f
+    }()
+
+    /// The rescue file for an unreadable book: the one already holding these
+    /// bytes when there is one, so a book that fails on every launch is kept
+    /// once, not once a launch; otherwise a new name stamped to the second.
+    static func rescueName(for blob: Data, in folder: URL, now: Date = .now) -> String {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        for name in names.sorted() where name.hasPrefix("mochi.unreadable") && name.hasSuffix(".json") {
+            if (try? Data(contentsOf: folder.appendingPathComponent(name))) == blob { return name }
+        }
+        return "mochi.unreadable-\(secondFormat.string(from: now)).json"
+    }
 
     private func keepDailyCopy(of file: URL) {
         guard let folder = backupsDirectory, FileManager.default.fileExists(atPath: file.path) else { return }
         let today = folder.appendingPathComponent("mochi-\(Store.dayFormat.string(from: .now)).json")
+        var newDay = false
         if !FileManager.default.fileExists(atPath: today.path) {
             try? FileManager.default.copyItem(at: file, to: today)
+            newDay = true
         }
-        let extra = backups.dropFirst(backupDays)
-        for old in extra { try? FileManager.default.removeItem(at: old.url) }
+        for old in Store.backupsToDrop(backups, days: backupDays) { try? FileManager.default.removeItem(at: old.url) }
+        if newDay { pruneReceipts() }
+    }
+
+    /// Timed copies kept, apart from the daily ones.
+    static let timedCopies = 10
+
+    /// The copies past what is kept, from a list newest first. Daily and
+    /// timed copies are counted apart: a run of imports or restores, each
+    /// leaving a timed copy, must not push out the 30 days.
+    static func backupsToDrop(_ list: [BackupFile], days: Int = 30) -> [BackupFile] {
+        Array(list.filter { !$0.timed }.dropFirst(days)) + Array(list.filter(\.timed).dropFirst(timedCopies))
     }
 
     struct BackupFile: Identifiable {
@@ -936,6 +1230,8 @@ final class Store {
         lastWritten = nil
         syncLanguageOverride()
         save()
+        // A version-1 file has no ledger start; it starts today, as at launch.
+        startLedgerIfNeeded()
         return true
     }
 
@@ -949,10 +1245,16 @@ final class Store {
         // Every key of a book is optional, so any JSON object would decode as
         // an empty one; without one of these it is someone else's file.
         guard !Set(keys).isDisjoint(with: ["items", "wallets", "cards", "schemaVersion", "exportedGroups"]) else { return nil }
-        // A file opened from outside is copied into Documents/Inbox; once read,
-        // that copy is ours to drop, or every opening leaves one behind.
-        if url.pathComponents.suffix(2).first == "Inbox" { try? FileManager.default.removeItem(at: url) }
         return try? JSONDecoder().decode(AppData.self, from: blob)
+    }
+
+    /// A file opened from outside is copied into Documents/Inbox; that copy is
+    /// ours to drop once the sheet showing it is closed, or every opening
+    /// leaves one behind. Not on reading it: the sheet may read it again, and
+    /// a file dropped before the user decided was gone if they cancelled.
+    func dropInboxCopy(_ url: URL) {
+        guard url.pathComponents.suffix(2).first == "Inbox" else { return }
+        try? FileManager.default.removeItem(at: url)
     }
 
     /// Takes `groups` from an exported file, replacing or merging each
@@ -966,14 +1268,19 @@ final class Store {
         lastWritten = nil
         syncLanguageOverride()
         save()
+        // A book that failed to load, merged into, still has no ledger start.
+        startLedgerIfNeeded()
     }
 
-    /// The book on disk, copied to a backup stamped to the minute.
-    private func keepTimedCopy() {
+    /// The book on disk, copied to a backup stamped to the minute. A second
+    /// import or restore in the same minute keeps the first copy: that one
+    /// is the book from before either, which is what a slip needs back.
+    /// Import a statement takes one too.
+    func keepTimedCopy() {
         guard let current = localURL, let folder = backupsDirectory,
               FileManager.default.fileExists(atPath: current.path) else { return }
         let stamp = folder.appendingPathComponent("mochi-\(Store.stampFormat.string(from: .now)).json")
-        try? FileManager.default.removeItem(at: stamp)
+        guard !FileManager.default.fileExists(atPath: stamp.path) else { return }
         try? FileManager.default.copyItem(at: current, to: stamp)
     }
 

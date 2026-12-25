@@ -26,7 +26,7 @@ enum CardEmailParser {
         ("PayPay Card", ["paypayカード", "paypay card"], ["paypay card", "paypayカード"]),
     ]
 
-    static func parse(subject: String, body: String, calendar: Calendar = .current) -> CardEmail? {
+    static func parse(subject: String, body: String, calendar: Calendar = .book) -> CardEmail? {
         let text = fold(subject + "\n" + body)
         let lines = text.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }
         guard let amount = value(after: ["ご利用金額", "利用金額", "ご請求金額", "金額"], in: lines).flatMap(yen),
@@ -104,6 +104,107 @@ enum CardEmailParser {
         return value > 0 ? value : nil
     }
 
+    /// What a Wallet automation's whole Shortcut Input says, when it is handed
+    /// over as one piece of text instead of field by field. Picking Amount,
+    /// Merchant and Card or Pass out of it is a step Shortcuts does not always
+    /// offer (on iOS 27 the input can be typed as "Apps and 18 more", which
+    /// hides the transaction's fields), so the text is read here: "Key: value"
+    /// lines first, in English or Japanese; otherwise the first figure with a
+    /// currency mark is the amount, a piece naming a card ("カード", "Card",
+    /// "Visa", "Pay") the card, and the first other piece the shop.
+    struct WalletInput: Equatable {
+        var amount: String?
+        var merchant: String?
+        var card: String?
+        /// The amount came from an "Amount:" / "金額：" line, not a loose
+        /// figure: a loose one can be part of the shop's name ("100円ショップ"),
+        /// so a tap booked from it alone waits in To review.
+        var amountKeyed = false
+
+        static func == (a: WalletInput, b: WalletInput) -> Bool {
+            (a.amount, a.merchant, a.card) == (b.amount, b.merchant, b.card)
+        }
+    }
+
+    static func walletInput(_ text: String) -> WalletInput {
+        var out = WalletInput()
+        var loose: [String] = []
+        let lines = text.split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        for line in lines {
+            if let colon = line.firstIndex(where: { $0 == ":" || $0 == "：" }) {
+                let key = line[..<colon].trimmingCharacters(in: .whitespaces).lowercased()
+                let value = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+                if !value.isEmpty {
+                    if ["amount", "金額", "số tiền", "total"].contains(key) { out.amount = value; out.amountKeyed = true; continue }
+                    if ["merchant", "加盟店", "店舗", "name", "người bán", "shop"].contains(key) { out.merchant = value; continue }
+                    if ["card", "card or pass", "カード", "thẻ", "pass"].contains(key) { out.card = value; continue }
+                }
+            }
+            loose.append(line)
+        }
+        // A line can still carry several pieces: "¥1,200 at LAWSON · 楽天カード".
+        var pieces: [String] = []
+        for line in loose {
+            let figure = firstFigure(in: line)
+            if out.amount == nil, let figure {
+                out.amount = figure.trimmingCharacters(in: .whitespaces)
+            }
+            let rest = figure.map { line.replacingOccurrences(of: $0, with: "\n") } ?? line
+            // "・" is not one: it sits inside shop names (ドン・キホーテ).
+            let separators: Set<Character> = ["\n", "·", "|", ","]
+            let trim = CharacterSet.whitespaces.union(CharacterSet(charactersIn: "-–—@"))
+            for part in rest.split(whereSeparator: { separators.contains($0) }) {
+                let spaced = [" at ", " - ", " – ", " — "].reduce(String(part)) { $0.replacingOccurrences(of: $1, with: "\n") }
+                for bit in spaced.split(separator: "\n").map(String.init) {
+                    let piece = bit.trimmingCharacters(in: trim)
+                    if !piece.isEmpty { pieces.append(piece) }
+                }
+            }
+        }
+        // One piece and no figure is the shop, even one named カードラボ: Wallet
+        // turned into text is at least the transaction's name.
+        if pieces.count == 1, out.merchant == nil, out.card == nil, out.amount == nil, pieces[0].contains(where: \.isLetter) {
+            out.merchant = pieces[0]
+            return out
+        }
+        for piece in pieces {
+            let lower = piece.lowercased()
+            if out.card == nil, cardWords.contains(where: { lower.contains($0) }) { out.card = piece; continue }
+            if out.merchant == nil, piece.contains(where: \.isLetter) { out.merchant = piece }
+        }
+        return out
+    }
+
+    /// A figure with a currency mark on either side: "¥1,200", "JP¥1,200",
+    /// "1,200円", "US$12.50", "12,50 €", "USD 12.50". A space only groups
+    /// thousands when three digits follow it, so "¥500 7-Eleven" is ¥500 and
+    /// "¥1,200 12/19" is ¥1,200; and only a known prefix or code is read
+    /// before the mark, so the end of "LAWSON ¥1,200" stays the shop's.
+    private static let figurePattern: Regex<AnyRegexOutput> = {
+        let figure = #"(?:\d{1,3}(?:[,.\u00A0\u202F ]\d{3})+|\d+)(?:[.,]\d{1,2})?"#
+        let codes = "USD|EUR|GBP|KRW|CNY|TWD|HKD|SGD|AUD|CAD|THB|VND|JPY|CHF|PHP|MYR|IDR|INR|NZD"
+        let marks = "[¥￥$€£₩₫฿]"
+        let pattern = "(?:US|JP|NT|HK|CN|CA|AU|A|C|S)?\(marks)\\s?\(figure)"
+            + "|\\b(?:\(codes))\\s?\(figure)"
+            + "|\(figure)\\s?(?:円|¥|￥|€|₫|đ|₩|원|元|(?:\(codes))\\b)"
+        return try! Regex(pattern)
+    }()
+
+    /// The text a figure came as, if any.
+    static func firstFigure(in line: String) -> String? {
+        line.firstMatch(of: figurePattern).map { String(line[$0.range]) }
+    }
+
+    /// True when an Amount field holds a figure and nothing else — "¥1,200",
+    /// "USD 12.50", "1,200円" — rather than the whole transaction dropped in.
+    static func isPlainAmount(_ s: String) -> Bool {
+        !s.contains(where: \.isNewline) && s.filter(\.isLetter).count <= 3 && tapFigure(s) != nil
+    }
+
+    private static let cardWords = ["カード", "card", "visa", "mastercard", "jcb", "amex", "american express", "suica",
+                                    "pasmo", "icoca", "quicpay", "debit", "デビット"]
+
     /// The currency of a Wallet automation's Amount, as an ISO code. A code
     /// written out ("USD 12.50") is taken first; then the symbols that say
     /// one currency ("US$", "NT$", "CN¥", "₫", "€", "₩"); a bare "$" is
@@ -131,7 +232,10 @@ enum CardEmailParser {
     ]
 
     private static func yen(_ s: String) -> Int? {
-        let digits = s.prefix { $0.isNumber || $0 == "," || $0 == " " }.filter(\.isNumber)
+        // Some issuers print the sign first (ご利用金額：￥3,280); full-width ￥
+        // is not folded, so both signs are dropped before the digits.
+        let t = s.drop { "¥￥ 　".contains($0) }
+        let digits = t.prefix { $0.isNumber || $0 == "," || $0 == " " }.filter(\.isNumber)
         return Int(digits).flatMap { $0 > 0 ? $0 : nil }
     }
 
@@ -145,22 +249,57 @@ enum CardEmailParser {
 extension Finance {
     /// A spend already booked for the same tap: same day, same card, same
     /// amount. A card that sends an email and an Apple Pay tap for one
-    /// payment hands both over, and the book keeps it once.
-    static func sameSpend(_ data: AppData, amount: Int, account: String, on day: Date) -> Transaction? {
-        let cal = Calendar.current
+    /// payment hands both over, and the book keeps it once. `besides` leaves
+    /// out what came the same way: two ¥500 coffees tapped on one card in a
+    /// day are two spends, and only the other channel's copy is the same one.
+    /// `only` narrows it to one channel: a card email is the copy of an Apple
+    /// Pay tap, never of another email or of a spend typed by hand.
+    static func sameSpend(_ data: AppData, amount: Int, account: String, on day: Date,
+                          besides source: TransactionSource? = nil,
+                          only: TransactionSource? = nil) -> Transaction? {
+        let cal = Calendar.book
         return (data.transactions ?? []).first {
-            $0.kind == .spend && $0.currency == nil && -$0.amount == amount
+            $0.kind == .spend && $0.currency == nil && -$0.amount == amount && $0.source != source
+                && (only == nil || $0.source == only)
                 && $0.account == account && cal.isDate($0.date, inSameDayAs: day)
         }
     }
 
     /// The same for a tap in another currency, matched on the figure paid
     /// and not the yen: the yen moves with whatever rate was typed between.
-    static func sameSpend(_ data: AppData, paid: Double, currency: String, account: String, on day: Date) -> Transaction? {
-        let cal = Calendar.current
+    static func sameSpend(_ data: AppData, paid: Double, currency: String, account: String, on day: Date,
+                          besides source: TransactionSource? = nil,
+                          only: TransactionSource? = nil) -> Transaction? {
+        let cal = Calendar.book
         return (data.transactions ?? []).first {
-            $0.kind == .spend && $0.currency == currency && $0.foreignAmount == paid
+            $0.kind == .spend && $0.currency == currency && $0.foreignAmount == paid && $0.source != source
+                && (only == nil || $0.source == only)
                 && $0.account == account && cal.isDate($0.date, inSameDayAs: day)
         }
+    }
+
+    /// The account Wallet's card name means, as the book calls it: "楽天カード"
+    /// is the Rakuten Card. A name equal to an account's wins; otherwise the
+    /// one account whose name holds it or is held by it, then the card of the
+    /// issuer the name says. A cash account is matched only by its whole
+    /// name. Empty when nothing, or more than one, fits — a
+    /// tap booked on the wrong card would be saved as done, so it waits in
+    /// To review instead.
+    static func account(forWalletCard name: String?, _ data: AppData) -> String {
+        guard let name = name?.trimmingCharacters(in: .whitespaces), !name.isEmpty else { return "" }
+        let names = data.wallets.map(\.name) + data.cards.map(\.name)
+        if let same = names.first(where: { $0.compare(name, options: [.caseInsensitive, .widthInsensitive]) == .orderedSame }) {
+            return same
+        }
+        let fits = names.filter { name.localizedCaseInsensitiveContains($0) || $0.localizedCaseInsensitiveContains(name) }
+        guard fits.count <= 1 else { return "" }
+        // Wallet holds cards, so a part-match on a card is the card; one on a
+        // cash account ("PayPay" inside "PayPayカード") is only a hint, and the
+        // issuer's card wins over it.
+        if let one = fits.first, data.cards.contains(where: { $0.name == one }) { return one }
+        let lower = name.lowercased()
+        guard let issuer = CardEmailParser.issuers.first(where: { $0.says.contains { lower.contains($0.lowercased()) } }) else { return "" }
+        return CardEmailParser.card(for: CardEmail(date: nil, merchant: "", amount: 0, issuer: issuer.name),
+                                    in: data.cards)?.name ?? ""
     }
 }

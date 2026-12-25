@@ -98,6 +98,34 @@ enum Currency: String, CaseIterable, Identifiable {
         default: return sign + "\(a)"
         }
     }
+
+    /// About `count` round values between `low` and `high` for a chart's
+    /// axis, each one `short` says exactly: a step of 1, 2 or 5 × 10ⁿ, never
+    /// finer than 100,000 once the values reach a million (one decimal of
+    /// "M") nor than 1,000 once they reach a thousand ("K").
+    func axisValues(from low: Int, to high: Int, count: Int = 4) -> [Int] {
+        guard high > low, count > 0 else { return [low] }
+        let largest = max(abs(low), abs(high))
+        let finest = largest >= 1_000_000 ? 100_000 : largest >= 1_000 ? 1_000 : 1
+        var step = 1
+        search: for power in 0... {
+            let base = Int(pow(10.0, Double(power)))
+            for m in [1, 2, 5] where m * base >= finest && (high - low) / (m * base) <= count {
+                step = m * base; break search
+            }
+        }
+        // Rounded up, so the first line falls inside the range, below zero too.
+        let first = Int((Double(low) / Double(step)).rounded(.up)) * step
+        return Array(stride(from: first, through: high, by: step))
+    }
+
+    /// "¥85K", "−¥1.2M", "85K ₫" — `short` with the book's own symbol, the
+    /// sign before it, for a chart's axis.
+    func shortWithSymbol(_ amount: Int) -> String {
+        let sign = amount < 0 ? "−" : ""
+        let n = short(abs(amount)).uppercased()
+        return symbolTrails ? "\(sign)\(n) \(symbol)" : "\(sign)\(symbol)\(n)"
+    }
 }
 
 /// UI language. Applied through `AppleLanguages`, the way iOS itself picks a
@@ -119,4 +147,35 @@ enum AppLanguage: String, CaseIterable, Identifiable {
     }
     /// The identifier handed to `AppleLanguages`; nil clears the override.
     var localeIdentifier: String? { self == .system ? nil : rawValue }
+}
+
+extension Calendar {
+    /// The calendar every date in the book is reckoned in: Gregorian, in the
+    /// phone's time zone, locale and first weekday. `Calendar.current`
+    /// follows Settings › Calendar, and with 和暦 set it read "2026/12/24"
+    /// as the year 4044 and handed era year 8 to the holiday table. Only
+    /// what is printed follows the phone's calendar; nothing is counted in it.
+    static var book: Calendar { gregorian(like: .current) }
+
+    /// `phone` as a Gregorian calendar, keeping its zone, locale and week.
+    static func gregorian(like phone: Calendar) -> Calendar {
+        guard phone.identifier != .gregorian else { return phone }
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = phone.timeZone
+        c.locale = phone.locale
+        c.firstWeekday = phone.firstWeekday
+        c.minimumDaysInFirstWeek = phone.minimumDaysInFirstWeek
+        return c
+    }
+}
+
+extension Date {
+    /// The month as it reads inside a sentence. Vietnamese keeps its month
+    /// names capitalised for standing alone: "Lãi Tháng 12" where the
+    /// sentence wants "Lãi tháng 12".
+    func monthInSentence(year: Bool = false, locale: Locale = .current) -> String {
+        let style = year ? Date.FormatStyle.dateTime.month(.wide).year() : .dateTime.month(.wide)
+        let name = formatted(style.locale(locale))
+        return locale.language.languageCode?.identifier == "vi" ? name.lowercased(with: locale) : name
+    }
 }

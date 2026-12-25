@@ -25,7 +25,7 @@ struct AssistantView: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: Organic.Space.l) {
-                    Label(ReceiptReader.modelAvailable ? "On this iPhone · reads your book, never changes it"
+                    Label(ReceiptReader.modelAvailable ? "On your device · reads your book, never changes it"
                                                        : "Reads your book, never changes it", systemImage: "lock")
                         .font(Organic.caption).foregroundStyle(Organic.n600)
                     ForEach(messages) { m in bubble(m) }
@@ -41,15 +41,16 @@ struct AssistantView: View {
                 .readableWidth()
             }
             HStack(spacing: 8) {
-                TextField("Ask about your money", text: $draft)
-                    .padding(.horizontal, 14).frame(minHeight: 44)
-                    .background(Organic.n100, in: Capsule())
-                    .overlay(Capsule().stroke(Organic.n400, lineWidth: Organic.stroke))
-                    .submitLabel(.send)
-                    .onSubmit { send() }
+                // A question, not a name: the keyboard may correct it, and
+                // what is typed is the field's own label, so none floats.
+                FormField {
+                    TextField("Ask about your sales and money", text: $draft)
+                        .submitLabel(.send)
+                        .onSubmit { send() }
+                }
                 Button { send() } label: {
                     Image(systemName: "arrow.up").font(Organic.rowValue).frame(width: 44, height: 44)
-                        .background(Organic.accent, in: Circle()).foregroundStyle(.white)
+                        .background(Organic.accentFill, in: Circle()).foregroundStyle(.white)
                 }
                 .accessibilityLabel("Send")
             }
@@ -58,7 +59,7 @@ struct AssistantView: View {
             .overlay(alignment: .top) { Hairline() }
         }
         .background(Organic.bg)
-        .navigationTitle("Ask Mochi")
+        .pageTitle("Ask Mochi")
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -99,31 +100,46 @@ struct AssistantView: View {
 
     /// The questions the book can answer exactly. The model only picks one.
     enum Question: String, CaseIterable {
-        case have, spentThisMonth, eatingOut, nextPayment, whoOwesMe, subscriptions, belongings, netWorth
+        case profit, channel, toDo, stock, stale, have, nextPayment, spentThisMonth, netWorth
 
         var text: String {
             switch self {
+            case .profit: return String(localized: "Did I make money this month?")
+            case .channel: return String(localized: "Where do I sell best?")
+            case .toDo: return String(localized: "What is there to do?")
+            case .stock: return String(localized: "What is in stock?")
+            case .stale: return String(localized: "What has sat too long?")
             case .have: return String(localized: "How much do I have?")
-            case .spentThisMonth: return String(localized: "What did I spend this month?")
-            case .eatingOut: return String(localized: "Biggest category this month?")
             case .nextPayment: return String(localized: "What do I pay next?")
-            case .whoOwesMe: return String(localized: "Who still owes me?")
-            case .subscriptions: return String(localized: "What renews this month?")
-            case .belongings: return String(localized: "What do my things cost me?")
+            case .spentThisMonth: return String(localized: "What did I spend this month?")
             case .netWorth: return String(localized: "What am I worth?")
             }
         }
 
         /// Words that point at a question, for phones without the model.
+        /// A keyword matches at the start of a word, never inside one:
+        /// "internet" is not "net", and "spend" still finds "spending".
+        /// Spending is tried before worth, so "net spend" asks about spending.
         static func guess(_ text: String) -> Question {
+            let words = text.lowercased().split { !$0.isLetter && !$0.isNumber }
+            let padded = " " + words.joined(separator: " ")
             let t = text.lowercased()
-            if ["owe", "nợ", "貸"].contains(where: t.contains) { return .whoOwesMe }
-            if ["renew", "subscription", "gia hạn", "サブスク"].contains(where: t.contains) { return .subscriptions }
-            if ["pay next", "due", "trả", "支払"].contains(where: t.contains) { return .nextPayment }
-            if ["worth", "net", "tài sản", "資産"].contains(where: t.contains) { return .netWorth }
-            if ["belong", "đồ", "持ち物"].contains(where: t.contains) { return .belongings }
-            if ["category", "eating", "ăn", "food", "食"].contains(where: t.contains) { return .eatingOut }
-            if ["spent", "spend this", "tiêu", "使"].contains(where: t.contains) { return .spentThisMonth }
+            /// Latin and Vietnamese keywords by word start; Japanese has no
+            /// spaces, so its keywords are found anywhere.
+            func has(_ keys: [String]) -> Bool {
+                keys.contains { k in
+                    k.unicodeScalars.contains { $0.properties.isIdeographic || (0x3040...0x30FF).contains($0.value) }
+                        ? t.contains(k) : padded.contains(" " + k)
+                }
+            }
+            if has(["pay next", "due", "trả", "支払"]) { return .nextPayment }
+            if has(["to do", "ship", "việc", "発送", "やること"]) { return .toDo }
+            if has(["too long", "old", "lâu", "売れ残"]) { return .stale }
+            if has(["where", "channel", "ở đâu", "kênh", "どこ"]) { return .channel }
+            if has(["spend", "spent", "expense", "tiêu", "chi phí", "使", "経費"]) { return .spentThisMonth }
+            if has(["profit", "make", "made", "earn", "sell", "sold", "lãi", "lợi nhuận", "bán", "利益", "儲", "売"]) { return .profit }
+            if has(["stock", "inventory", "tồn", "trong kho", "在庫"]) { return .stock }
+            if has(["worth", "net", "tài sản", "資産"]) { return .netWorth }
             return .have
         }
 
@@ -142,40 +158,51 @@ struct AssistantView: View {
 
         func answer(_ store: Store, question: String) -> (String, String) {
             switch self {
+            case .profit:
+                return (store.profitAnswer, String(localized: "From Reports"))
+            case .channel:
+                let list = store.channelResults(for: .year(Calendar.book.component(.year, from: .now)))
+                return (list.isEmpty ? String(localized: "Nothing sold yet this year.")
+                            : String(localized: "Profit this year, before general expenses:") + " "
+                                + list.prefix(3).map { String(localized: "\($0.channel) \(store.signed($0.result.tradeProfit)) from \($0.result.sold) sold") }.joined(separator: " · "),
+                        String(localized: "From Reports · by channel"))
+            case .toDo:
+                let t = store.sellerToDo
+                let parts = [(t.toShip, String(localized: "\(t.toShip) to ship")),
+                             (t.toConfirm, String(localized: "\(t.toConfirm) to confirm")),
+                             (t.toReview, String(localized: "\(t.toReview) to review")),
+                             (t.unlisted, String(localized: "\(t.unlisted) not listed yet")),
+                             (t.stale, String(localized: "\(t.stale) over \(Finance.staleDays) days in stock"))]
+                    .filter { $0.0 > 0 }.map(\.1)
+                return (parts.isEmpty ? String(localized: "Nothing is waiting for you.") : parts.joined(separator: " · "),
+                        String(localized: "From Home · To do"))
+            case .stock:
+                let s = store.stockSummary
+                return (s.units == 0 ? String(localized: "Nothing in stock right now.")
+                            : String(localized: "\(s.units) in stock. They cost \(store.format(s.cost)); selling them would bring \(store.format(s.wouldBring)) after fees and postage."),
+                        String(localized: "From Stock"))
+            case .stale:
+                let old = store.stock(.stale, sort: .oldest)
+                return (old.isEmpty ? String(localized: "Nothing has been in stock over \(Finance.staleDays) days.")
+                            : old.prefix(5).map { String(localized: "\($0.name): \(store.daysInStock($0)) days") }.joined(separator: " · "),
+                        String(localized: "From Stock · Over \(Finance.staleDays) days"))
             case .have:
                 let total = store.holdings.total
                 let line = store.cardsDue > 0
-                    ? String(localized: "\(store.format(total)); the cards due take \(store.format(store.cardsDue)), leaving \(store.format(store.leftAfterCards)).")
+                    ? String(localized: "\(store.format(total)); the cards due take \(store.format(store.cardsDue)), leaving \(store.format(store.leftAfterCards)) of cash.")
                     : String(localized: "\(store.format(total)), with no card due this round.")
-                return (line, String(localized: "From Home · You have"))
+                return (line, String(localized: "From Home · Money you have"))
             case .spentThisMonth:
                 let now = store.spending(in: store.thisMonth), last = store.spending(in: store.lastMonth)
-                return (String(localized: "\(store.format(now)) so far this month; last month was \(store.format(last)). Belongings bought are not in it."),
-                        String(localized: "From Spending"))
-            case .eatingOut:
-                let top = store.spendingByCategory(in: store.thisMonth).first
-                return (top.map { String(localized: "\($0.name): \(store.format($0.amount)) across \($0.count) transactions.") }
-                            ?? String(localized: "Nothing spent this month yet."),
-                        String(localized: "From Spending · by category"))
+                return (String(localized: "\(store.format(now)) so far this month, business and personal; last month was \(store.format(last)). Stock you bought is not in it."),
+                        String(localized: "From Reports · Expenses"))
             case .nextPayment:
                 let d = store.paymentsDue.first { $0.amount < 0 }
-                return (d.map { String(localized: "\($0.names.joined(separator: ", ")) on \($0.date.formatted(.dateTime.day().month(.abbreviated))): \(store.format(-$0.amount)). Cash after: \(store.format($0.balanceAfter)).") }
-                            ?? String(localized: "Nothing due before the horizon."),
-                        String(localized: "From Coming up"))
-            case .whoOwesMe:
-                let owed = store.data.loans.filter { $0.direction > 0 && $0.amount > 0 }
-                return (owed.isEmpty ? String(localized: "Nobody owes you anything.")
-                                     : owed.map { "\($0.person) \($0.currency == "JPY" ? store.format($0.amount) : "\($0.amount.formatted()) ₫")" }.joined(separator: " · "),
-                        String(localized: "From People"))
-            case .subscriptions:
-                let cal = Calendar.current
-                let soon = store.subscriptions.filter { cal.isDate(Finance.nextOccurrence($0, after: .now), equalTo: .now, toGranularity: .month) }
-                return (soon.isEmpty ? String(localized: "Nothing else renews this month.")
-                                     : soon.map { "\($0.name) \(store.format($0.amount))" }.joined(separator: " · "),
-                        String(localized: "From Subscriptions"))
-            case .belongings:
-                return (String(localized: "Your belongings are worth \(store.format(store.belongingsWorth)) · \(store.monthlyCostLine(store.belongingsMonthlyCost))."),
-                        String(localized: "From Belongings"))
+                let next = d.map(store.nextPaymentLine)
+                            ?? String(localized: "Nothing is due before the cards' next debit.")
+                // What Home warns about is said here too, with the move.
+                return ([next, store.cardRoundLine].compactMap { $0 }.joined(separator: " "),
+                        String(localized: "From your cards and Money › Fixed costs"))
             case .netWorth:
                 let w = store.netWorth
                 return (String(localized: "\(store.format(w.total)): \(store.format(w.assets)) you have less \(store.format(w.liabilities)) you owe."),
@@ -193,47 +220,74 @@ struct AssistantView: View {
 struct HouseholdView: View {
     @Environment(Store.self) private var store
     @State private var h = Household()
+    @FocusState private var nameFocused: Bool
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Organic.Space.l) {
-                Text("One book on two iPhones, through iCloud").font(Organic.caption).foregroundStyle(Organic.n600)
+                Text("One book on two devices, through iCloud").font(Organic.caption).foregroundStyle(Organic.n600)
                 if !CloudSync.isEnabled {
-                    Banner(text: "Sharing turns on once the app’s iCloud container is set up in Xcode. Your choices here are kept until then.",
+                    Banner(text: "Sharing with a partner is not available in this version yet. The choices here are kept for when it is.",
                            symbol: "icloud.slash", tone: .warn)
                 }
                 Card {
+                    // Saved when the name is done, not on each letter: a save
+                    // writes the whole book.
                     FormField("Partner’s name", text: $h.partnerName)
-                    Text(verbatim: h.partnerState.isEmpty ? String(localized: "Not invited yet") : h.partnerState)
+                        .focused($nameFocused)
+                        .onSubmit { store.setHousehold(h) }
+                    Text(h.partnerState.isEmpty ? String(localized: "Not invited yet") : h.partnerStatus)
                         .font(Organic.caption).foregroundStyle(Organic.n600).padding(.top, 4)
                 }
-                ListHeading(title: "What they see", trailing: String(localized: "change any time"))
+                ListHeading(title: "What they see")
                 Card(padding: .list) {
-                    ForEach(store.accountNames, id: \.self) { name in
-                        Toggle(isOn: Binding(get: { h.sharedAccounts.contains(name) },
-                                             set: { on in if on { h.sharedAccounts.append(name) } else { h.sharedAccounts.removeAll { $0 == name } } })) {
-                            Text(verbatim: name).font(Organic.row)
-                        }
-                        .tint(Organic.info).padding(.vertical, 8)
-                        .overlay(alignment: .top) { Hairline() }
+                    ForEach(Array(store.accountNames.enumerated()), id: \.element) { i, name in
+                        ToggleRow(title: Text(verbatim: name),
+                                  isOn: Binding(get: { h.sharedAccounts.contains(name) },
+                                                set: { on in if on { h.sharedAccounts.append(name) } else { h.sharedAccounts.removeAll { $0 == name } } }))
+                            .overlay(alignment: .top) { if i > 0 { Hairline() } }
                     }
-                    Toggle("Goals", isOn: $h.shareGoals).font(Organic.row).tint(Organic.info).padding(.vertical, 8)
-                        .overlay(alignment: .top) { Hairline() }
-                    Toggle("Bills on the Every month list", isOn: $h.shareBills).font(Organic.row).tint(Organic.info).padding(.vertical, 8)
-                        .overlay(alignment: .top) { Hairline() }
+                    ToggleRow(title: Text("Salary and bills in Money › Fixed costs"), isOn: $h.shareBills)
+                        .overlay(alignment: .top) { if !store.accountNames.isEmpty { Hairline() } }
                 }
-                HelpText("Shared through your own iCloud. One price for the household: your partner does not pay again. Each transaction says who added it.")
-                PrimaryButton(title: CloudSync.isEnabled ? "Invite by message" : "Save") {
-                    if !h.partnerName.isEmpty && h.partnerState.isEmpty && CloudSync.isEnabled { h.partnerState = "invited" }
-                    store.setHousehold(h)
+                if CloudSync.isEnabled {
+                    HelpText("Shared through your own iCloud. Each transaction says who added it.")
+                }
+                // Every choice above is kept as it is made, as on the other
+                // Settings pages; the one button left is the invitation.
+                if CloudSync.isEnabled {
+                    PrimaryButton(title: "Invite by message") {
+                        if !h.partnerName.isEmpty && h.partnerState.isEmpty { h.partnerState = "invited" }
+                        store.setHousehold(h)
+                    }
                 }
             }
             .padding(Organic.Space.gutter)
             .readableWidth()
         }
         .background(Organic.bg)
-        .navigationTitle("Household")
+        .pageTitle("Household")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { h = store.household }
+        // A switch is kept the moment it moves; the name when its field is left.
+        .onChange(of: h) { old, new in
+            if old.partnerName == new.partnerName, new != store.household { store.setHousehold(new) }
+        }
+        .onChange(of: nameFocused) { _, focused in
+            if !focused, h != store.household { store.setHousehold(h) }
+        }
+        .onDisappear { if h != store.household { store.setHousehold(h) } }
+    }
+}
+
+extension Household {
+    /// The stored state is a key ("invited"), kept as written so old books
+    /// decode; this is what it says on screen.
+    var partnerStatus: String {
+        switch partnerState {
+        case "invited": String(localized: "Invited · waiting for them to accept")
+        case "joined": String(localized: "Sharing the book")
+        default: partnerState
+        }
     }
 }

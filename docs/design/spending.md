@@ -8,6 +8,7 @@ Spending chỉ có tháng lịch, chia theo category hoặc shop, một biểu �
 
 Goals:
 - Kỳ: tháng lịch, kỳ lương (payday → payday, như Budget), năm. Nút ◀ ▶ bước theo kỳ đó.
+  Kỳ lương bắt đầu ngày tiền thật sự về (D8): lương ngày 25 rơi thứ Bảy, Chủ nhật hay ngày lễ thì về ngày làm việc trước (`BusinessCalendar.shift(.earlier)`), và kỳ bắt đầu từ ngày đó. Vì vậy các kỳ dài ngắn khác nhau một hai ngày; lương ngày 1 có thể mở kỳ từ cuối tháng trước.
 - Chia theo Categories · Shops · Places (tên nơi đã lưu trên giao dịch).
 - Ba kiểu biểu đồ cho cùng một danh sách: vòng, cột, dòng chảy. Danh sách tên và % bên dưới không đổi.
 - Mọi con số trên màn từ `Finance`, có test.
@@ -59,11 +60,12 @@ static func incomeFlow(_ data: AppData, in: DateInterval, shares: [Share]) -> In
 
 ## Testing approach
 
-- `SpendingTests`: kỳ lương bước đúng; per day đếm ngày đã qua; % cộng lại ≤ 100; places gom theo tên; dòng chảy: left over = thu − chi, chi > thu thì có "from what you had"; "N more" gom phần còn lại.
+- `SpendingTests`: kỳ lương bước đúng; lương 25 rơi thứ Bảy → kỳ bắt đầu thứ Sáu 24, và hôm nay giữa ngày tiền về và ngày danh nghĩa đã thuộc kỳ mới; per day đếm ngày đã qua; % cộng lại ≤ 100; places gom theo tên; dòng chảy: left over = thu − chi, chi > thu thì có "from what you had"; "N more" gom phần còn lại.
 - Manual: `-open spending`, ba kiểu biểu đồ qua `-spending.chart ring|columns|flow`, kỳ qua `-spending.period month|payPeriod|year`.
 
 ## Acceptance criteria
 
 - [x] Given lương ngày 25, when chọn Pay period, then kỳ là 25 → 24 và ◀ lùi đúng một kỳ.
+- [x] Given lương ngày 25 rơi thứ Bảy, then kỳ bắt đầu thứ Sáu 24 (ngày tiền về), kỳ trước kết thúc ngày 23.
 - [x] Given chi > thu, then dòng chảy không có Left over âm.
 - [x] Given view, then không có phép cộng trừ nào trong `SpendingSection`.

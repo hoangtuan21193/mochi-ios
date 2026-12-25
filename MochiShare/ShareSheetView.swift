@@ -11,7 +11,7 @@ struct ShareSheetView: View {
             switch model.phase {
             case .noBook:
                 Banner(text: "Open Mochi once first", symbol: "exclamationmark.triangle", tone: .warn,
-                       detail: "There is no book on this iPhone yet for this to go into.")
+                       detail: "There is no book on your device yet for this to go into.")
             case .unread(let foreign):
                 if let foreign {
                     Banner(text: "This page is in \(foreign)", symbol: "exclamationmark.triangle", tone: .warn,
@@ -34,22 +34,23 @@ struct ShareSheetView: View {
     private var form: some View {
         VStack(alignment: .leading, spacing: Organic.Space.row) {
             Card {
+                // Each field has its FieldLabel above it already.
                 VStack(alignment: .leading, spacing: Organic.Space.l) {
                     HStack(alignment: .bottom, spacing: Organic.Space.l) {
                         thumbnail
                         VStack(alignment: .leading, spacing: Organic.Space.xs) {
                             FieldLabel("Name")
-                            FormField("What is it?", text: $model.name)
+                            FormField("What it is", text: $model.name)
                         }
                     }
-                    ChipPicker(label: "Why you bought it", options: SharedEntry.Purpose.allCases.map(\.rawValue),
+                    ChipPicker(label: "What is it for?", options: SharedEntry.Purpose.allCases.map(\.rawValue),
                                selection: model.purpose.rawValue, display: Self.purposeName) {
-                        model.purpose = SharedEntry.Purpose(rawValue: $0) ?? .use
+                        model.purpose = SharedEntry.Purpose(rawValue: $0) ?? .sell
                     }
                     HStack(alignment: .bottom, spacing: Organic.Space.m) {
                         VStack(alignment: .leading, spacing: Organic.Space.xs) {
                             FieldLabel("Paid")
-                            MoneyField("Paid", value: $model.price)
+                            MoneyField("0", value: $model.price)
                         }
                         VStack(alignment: .leading, spacing: Organic.Space.xs) {
                             FieldLabel("Bought at")
@@ -58,7 +59,10 @@ struct ShareSheetView: View {
                     }
                     priceNote
                     if model.accounts.count > 1 {
-                        ChipPicker(label: "Paid with", options: model.accounts, selection: model.account) { model.account = $0 }
+                        MenuField(label: String(localized: "Paid with"),
+                                  value: model.account.isEmpty ? Text("Choose a card or account") : Text(verbatim: model.accountWithOwner)) {
+                            accountItems
+                        }
                         if model.accountIsRemembered {
                             HelpText("What you paid \(model.shop) with last time.")
                         }
@@ -66,6 +70,7 @@ struct ShareSheetView: View {
                         HelpText("Paid with \(only), the only account in your book.")
                     }
                 }
+                .floatingLabelHidden()
             }
             Text(model.preview).font(Organic.meta).foregroundStyle(Organic.n600)
                 .padding(.horizontal, Organic.Space.xs)
@@ -75,6 +80,27 @@ struct ShareSheetView: View {
                 HelpText("Couldn’t save. Open Mochi once, then share the page again.", tone: .warning)
             }
             HelpText(footnote).padding(.horizontal, Organic.Space.xs)
+        }
+    }
+
+    /// Every account under whose it is, as in Buy.
+    private var accountItems: some View {
+        ForEach(Array(model.people.enumerated()), id: \.offset) { _, person in
+            Section {
+                ForEach(person.accounts, id: \.self) { name in
+                    Button { model.account = name } label: {
+                        if name == model.account {
+                            Label { Text(verbatim: name) } icon: { Image(systemName: "checkmark") }
+                        } else {
+                            Text(verbatim: name)
+                        }
+                    }
+                }
+            } header: {
+                if model.people.count > 1 {
+                    if let name = person.name { Text(verbatim: name) } else { Text("No owner") }
+                }
+            }
         }
     }
 
@@ -97,7 +123,8 @@ struct ShareSheetView: View {
     private var footnote: LocalizedStringKey {
         switch model.phase {
         case .off: "Reading links is off in Mochi › Settings › Your data, so nothing was opened."
-        case .ready, .reading: "The page was read once on this iPhone, for its name and price. Nothing from your book was sent."
+        case .reading: "The page is read once on your device, for its name and price. Nothing from your book is sent."
+        case .ready: "The page was read once on your device, for its name and price. Nothing from your book was sent."
         default: "Nothing from your book was sent."
         }
     }
@@ -117,8 +144,8 @@ struct ShareSheetView: View {
     private static func purposeName(_ raw: String) -> Text {
         switch SharedEntry.Purpose(rawValue: raw) {
         case .sell: Text("To sell")
-        case .use: Text("To use")
-        case .spend: Text("Just a spend")
+        case .use: Text("For myself")
+        case .spend: Text("An expense")
         case nil: Text(verbatim: raw)
         }
     }

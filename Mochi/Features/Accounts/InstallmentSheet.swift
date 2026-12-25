@@ -12,22 +12,27 @@ struct InstallmentSheetView: View {
 
     @State private var name = ""
     @State private var lender = ""
-    @State private var months = ""
+    @State private var months: Int?
     @State private var firstAmount = 0
     @State private var monthly = 0
     @State private var startYear = 0
     @State private var startMonth = 0
-    @State private var payDay = ""
+    @State private var payDay: Int?
     @State private var feeTotal = 0
     @State private var itemID: String? = nil
     @State private var closed = false
+    @State private var payFrom = ""
+    @State private var baseline = FormBaseline()
+    private var draft: [AnyHashable] {
+        [name, lender, months, firstAmount, monthly, startYear, startMonth, payDay, feeTotal, itemID, closed, payFrom]
+    }
 
     /// The plan as it stands now, so the sheet keeps up with its own payments.
     private var live: Installment { store.installments.first { $0.id == plan.id } ?? plan }
     private var linkedItem: Item? { live.itemID.flatMap { id in store.data.items.first { $0.id == id } } }
 
     var body: some View {
-        SheetScaffold(verbatimTitle: live.name) {
+        SheetScaffold(verbatimTitle: live.name, isDirty: editing && baseline.isDirty(draft)) {
             summaryCard
             if editing { editBlock } else {
                 SecondaryButton(title: "Edit plan details", style: .outlined) { editing = true }
@@ -36,12 +41,14 @@ struct InstallmentSheetView: View {
         .onAppear {
             name = live.name; lender = live.lender
             let schedule = live.schedule
-            months = String(schedule.months); firstAmount = schedule.firstAmount
+            months = schedule.months; firstAmount = schedule.firstAmount
             monthly = schedule.monthly
             startYear = schedule.startYear; startMonth = schedule.startMonth
-            payDay = String(schedule.payDay)
+            payDay = schedule.payDay
             feeTotal = live.feeTotal
             itemID = live.itemID; closed = live.closed
+            payFrom = live.payFrom ?? ""
+            baseline.mark(draft)
         }
         .alert("Delete \(live.name)?", isPresented: $confirmingDelete) {
             Button("Delete", role: .destructive) { store.deleteInstallment(live); dismiss() }
@@ -56,30 +63,23 @@ struct InstallmentSheetView: View {
     // MARK: summary
 
     private var summaryCard: some View {
-        let paid = live.principal - live.remaining()
-        let ratio = live.principal > 0 ? Double(paid) / Double(live.principal) : 1
+        let ratio = live.paidFraction()
         return Card {
             Text(live.isSettled() ? "Paid off" : "Still owed")
                 .font(Organic.caption).foregroundStyle(Organic.n600)
             Text(store.format(live.remaining()))
                 .font(Organic.display(26))
                 .foregroundStyle(live.isSettled() ? Organic.s700 : Organic.a800)
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Organic.n200)
-                    Capsule().fill(live.isSettled() ? Organic.s500 : Organic.a500)
-                        .frame(width: geo.size.width * min(1, ratio))
-                }
-            }
-            .frame(height: 6).padding(.vertical, 10)
+            ProgressBar(fraction: ratio, tint: live.isSettled() ? Organic.s500 : Organic.a500)
+                .padding(.vertical, 10)
 
             HStack(spacing: 8) {
                 Metric(label: "Borrowed", value: store.format(live.principal))
-                Metric(label: "Paid so far", value: store.format(paid))
+                Metric(label: "Paid so far", value: store.format(live.paid()))
                 Metric(label: "Per month", value: store.format(live.regular))
             }
             HStack(spacing: 8) {
-                Metric(label: "Months left", value: live.isSettled() ? "—" : "\(live.monthsLeft()) of \(live.months)")
+                Metric(label: "Months paid", value: "\(live.paidCount()) of \(live.months)")
                 Metric(label: "Next debit", value: live.nextDue().map {
                     "\(store.format($0.amount)) · \($0.date.formatted(.dateTime.day().month(.abbreviated)))"
                 } ?? "—")
@@ -92,7 +92,7 @@ struct InstallmentSheetView: View {
                           linkedItem.map { $0.isSold ? "\($0.name) — sold" : $0.name } ?? "",
                           live.extraPaid > 0 ? "paid early \(store.format(live.extraPaid))" : ""))
                 .font(Organic.meta).foregroundStyle(Organic.n600).padding(.top, 10)
-            Text("Payments are counted from the calendar as their dates pass. Your bank balance is yours to correct in Wallets.")
+            Text("Months paid are counted from the dates. With Paid from set, each debit waits in Money › Fixed costs › To confirm.")
                 .font(Organic.meta).foregroundStyle(Organic.n500).padding(.top, 4)
         }
     }
@@ -100,17 +100,17 @@ struct InstallmentSheetView: View {
     // MARK: edit
 
     private var typedSchedule: InstallmentSchedule {
-        InstallmentSchedule(months: Int(months.filter(\.isNumber)) ?? 0, firstAmount: firstAmount,
+        InstallmentSchedule(months: months ?? 0, firstAmount: firstAmount,
                             monthly: monthly, startYear: startYear, startMonth: startMonth,
-                            payDay: Int(payDay.filter(\.isNumber)) ?? 0)
+                            payDay: payDay ?? 0)
     }
 
     /// What the typed lines add up to, so a wrong month is caught before Save.
-    private var scheduleLine: LocalizedStringKey {
-        guard let typed = typedSchedule.plan(name: name) else {
-            return "Fill in the payments, the two amounts and the day it is debited."
-        }
-        return "Borrows \(store.format(typed.principal)) · first \(typed.firstDate.formatted(.dateTime.day().month(.abbreviated).year())) · last \(typed.endDate.formatted(.dateTime.month(.abbreviated).year()))"
+    private var scheduleLine: String {
+        guard let typed = typedSchedule.plan(name: name) else { return typedSchedule.missingHint ?? "" }
+        return payFrom.isEmpty
+            ? String(localized: "Borrows \(store.format(typed.principal)) · first \(typed.firstDate.formatted(.dateTime.day().month(.abbreviated).year())) · last \(typed.endDate.formatted(.dateTime.month(.abbreviated).year()))")
+            : String(localized: "Borrows \(store.format(typed.principal)) · first \(typed.firstDate.formatted(.dateTime.day().month(.abbreviated).year())) · last \(typed.endDate.formatted(.dateTime.month(.abbreviated).year())) · debited from \(payFrom)")
     }
 
     private var editBlock: some View {
@@ -120,7 +120,7 @@ struct InstallmentSheetView: View {
                 FormField("What it bought", text: $name)
                 HStack(spacing: 8) {
                     FormField("Lender", text: $lender)
-                    FormField("Payments (60)", text: $months, numeric: true).frame(width: 120)
+                    NumberField("Payments", value: $months, count: 3).frame(width: 120)
                 }
                 HStack(spacing: 8) {
                     MoneyField("First payment", value: $firstAmount)
@@ -128,10 +128,14 @@ struct InstallmentSheetView: View {
                 }
                 HStack(spacing: 8) {
                     FormField { MonthPicker(label: "Starts", year: $startYear, month: $startMonth) }
-                    FormField("Paid on day (26)", text: $payDay, numeric: true).frame(width: 120)
+                    NumberField("Payment day", value: $payDay).frame(width: 120)
                 }
                 MoneyField("分割手数料 in total (0 at 0%)", value: $feeTotal)
-                Text(scheduleLine).font(Organic.meta).foregroundStyle(Organic.n600)
+                // Without it the debits reach no account's forecast, and none
+                // is offered to confirm on its day (decision #40).
+                if !store.data.wallets.isEmpty {
+                    PaidFromPicker(options: store.data.wallets.map(\.name), selection: $payFrom)
+                }
                 InlineMenu(label: "Item",
                            value: store.data.items.first { $0.id == itemID }
                                .map { Text(verbatim: $0.name) } ?? Text("Not linked")) {
@@ -144,22 +148,44 @@ struct InstallmentSheetView: View {
                 }
                 ToggleChip(label: closed ? "Marked paid off" : "Still running",
                            tint: closed ? Organic.s600 : Organic.n900) { closed.toggle() }
-                HelpText("Correct the figures here to match the lender's confirmation; the months paid are counted from the dates on their own.")
+                // The preview comes after every field, last before the help and Save (rule 7).
+                Text(verbatim: scheduleLine).font(Organic.meta).foregroundStyle(Organic.n600)
+                if let problem = store.accountNameProblem(name, except: live.id) {
+                    HelpText(verbatim: problem, tone: .warning)
+                }
                 PrimaryButton(title: "Save") {
-                    guard !name.isEmpty, let typed = typedSchedule.plan(name: name) else { return }
+                    guard !name.trimmingCharacters(in: .whitespaces).isEmpty, !store.isAccountNameTaken(name, except: live.id), let typed = typedSchedule.plan(name: name) else { return }
                     var copy = live
                     copy.name = name; copy.lender = lender
                     copy.principal = typed.principal
                     copy.months = typed.months
                     copy.firstAmount = typed.firstAmount
                     copy.firstDate = typed.firstDate
+                    copy.payDay = typed.payDay
                     copy.feeTotal = min(max(feeTotal, 0), copy.principal)
                     copy.itemID = itemID; copy.closed = closed
+                    copy.payFrom = payFrom.isEmpty ? nil : payFrom
                     store.updateInstallment(copy)
+                    baseline.mark(draft)
                     editing = false
                 }
+                .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || store.isAccountNameTaken(name, except: live.id) || typedSchedule.plan(name: name) == nil)
                 DeleteButton(title: "Delete plan") { confirmingDelete = true }
             }
+        }
+    }
+}
+
+extension InstallmentSchedule {
+    /// The one line the three plan forms show until the plan adds up: only
+    /// what is still missing, since the fields above already name themselves.
+    var missingHint: String? {
+        switch missing {
+        case .payments: String(localized: "Type the number of payments.")
+        case .firstPayment: String(localized: "Type the first payment.")
+        case .start: String(localized: "Pick the month it starts.")
+        case .payDay: String(localized: "Type the payment day.")
+        case nil: nil
         }
     }
 }

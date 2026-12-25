@@ -1,8 +1,7 @@
 import Foundation
 
 /// Share › Mochi (docs/design/share-from-shops.md). The extension saves what
-/// was bought into the App Group; the app books it here, as Add a belonging
-/// would, so the purchase is in Transactions on the account that paid.
+/// was bought into the App Group; the app books it here, as Buy would, so the purchase is in Transactions on the account that paid.
 extension Store {
 
     var lookUpListings: Bool { data.lookUpListings ?? true }
@@ -22,18 +21,15 @@ extension Store {
         // Newest purchase last, so the dictionary ends up holding the latest per shop.
         let bought = data.items.filter { !$0.boughtFrom.isEmpty }.sorted { $0.boughtOn < $1.boughtOn }
         var lastAccount: [String: String] = [:]
-        var lastResell: [String: Bool] = [:]
-        for item in bought {
-            if !item.cardName.isEmpty { lastAccount[item.boughtFrom] = item.cardName }
-            lastResell[item.boughtFrom] = item.boughtToResell
-        }
+        for item in bought where !item.cardName.isEmpty { lastAccount[item.boughtFrom] = item.cardName }
         var links: [String: ShareSnapshot.Known] = [:]
         for item in data.items { if let link = item.link { links[link] = .init(name: item.name, date: item.boughtOn) } }
         var shops = Set(bought.map(\.boughtFrom))
         shops.formUnion(data.channels.map(\.name))
+        let people = Finance.accountsByOwner(data).map { ShareSnapshot.Person(name: $0.name, accounts: $0.wallets + $0.cards) }
         return ShareSnapshot(accounts: data.wallets.map(\.name) + data.cards.map(\.name),
+                             people: people.count > 1 ? people : nil,
                              lastAccount: lastAccount,
-                             resellShops: lastResell.filter(\.value).map(\.key).sorted(),
                              shops: shops.sorted(),
                              links: links,
                              lookUpListings: data.lookUpListings ?? true,
@@ -44,13 +40,17 @@ extension Store {
     /// whenever the app comes back, which is when someone who just shared a
     /// page opens Mochi to look.
     func takeSharedEntries() {
+        // Left in the inbox while the book cannot be read: booked now, they
+        // could not be saved, and the files would be gone.
+        guard !loadFailed else { return }
         let waiting = ShareInbox.pending()
         guard !waiting.isEmpty else { publishShareSnapshot(); return }
-        for (url, entry) in waiting {
-            receive(entry)
-            ShareInbox.remove(url)
-        }
+        for (_, entry) in waiting { receive(entry) }
         save()
+        // Cleared only once the book holding them is on disk: a failed write
+        // with the files already gone lost the purchase if the app was then
+        // killed. Read again next time, an entry books once (`receive`).
+        if saveError == nil { waiting.forEach { ShareInbox.remove($0.0) } }
         publishShareSnapshot()
     }
 

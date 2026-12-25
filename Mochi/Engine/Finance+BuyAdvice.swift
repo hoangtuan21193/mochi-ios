@@ -32,8 +32,33 @@ extension Finance {
         func result(at price: Int) -> TradeResult {
             TradeResult(cash: net - price, points: Int((Double(price) * pointRate / 100).rounded()))
         }
+        /// false when even a free purchase makes less than the target: there
+        /// is no most-to-pay, and `maxPrice` (held at 0) is not an answer.
+        var reachable: Bool { net >= target }
         /// How far an asking price is above the most to pay (negative: under it).
         func over(_ price: Int) -> Int { price - maxPrice }
+    }
+
+    /// The price to list a thing at so its sale makes `targetProfit`: the
+    /// sell plan's "From target profit". On a cash channel the cut and
+    /// postage come out of the payout, so the price is what has to be earned
+    /// back divided by what the cut leaves; on a point channel the points
+    /// paid on top count towards it (`pointRate` is the item's own rate when
+    /// it has one). Rounded up, so listing at it reaches the target. nil when
+    /// a cash channel takes 100% or more: no price is enough.
+    static func listPrice(buyPrice: Int, shipping: Int, targetProfit: Int,
+                          channel: SalesChannel, pointRate: Double? = nil) -> Int? {
+        let cost = Double(targetProfit + buyPrice + shipping)
+        if channel.isPoints {
+            let rate = (pointRate ?? channel.rate) / 100
+            guard rate > -1 else { return nil }
+            // 3,450 / 1.15 is 3000.0000000000005 in binary: without the
+            // nudge it rounded up to ¥3,001.
+            return max(0, Int((cost / (1 + rate) - 1e-9).rounded(.up)))
+        }
+        let rate = channel.rate / 100
+        guard rate < 1 else { return nil }
+        return max(0, Int(((cost + Double(channel.fixedFee ?? 0)) / (1 - rate) - 1e-9).rounded(.up)))
     }
 
     /// The share of a purchase a shop has paid back in points, from what was
@@ -43,7 +68,10 @@ extension Finance {
         let paid = bought.reduce(0) { $0 + $1.buyPrice }
         guard paid > 0 else { return 0 }
         let rate = Double(bought.reduce(0) { $0 + $1.pointsEarned }) / Double(paid) * 100
-        return (rate * 10).rounded() / 10
+        // Held under 100%: points are typed by hand, and one typed as the price
+        // would make the shop pay for the whole thing, which `buyAdvice`
+        // divides by (1 − rate) and cannot answer.
+        return min(99, max(0, (rate * 10).rounded() / 10))
     }
 
     /// Shops the book has bought from, most used first and, between two used
@@ -61,13 +89,13 @@ extension Finance {
                           target: Int, _ data: AppData) -> BuyAdvice {
         let ch = data.channels.first { $0.name == channel && !$0.isPoints }
         let feeRate = ch?.rate ?? 0
-        let fee = Int(Double(sellFor) * feeRate / 100) + (ch?.fixedFee ?? 0)
+        let fee = ch.map { channelFee(sellFor, $0) } ?? 0
         let wallet = data.wallets.first { $0.isMarketplace && $0.name == channel }
         let payoutFee = wallet?.payoutFee ?? 0
         let rate = pointRate(atShop: shop, data)
         let net = sellFor - fee - postage - payoutFee
-        let raw = Double(net - target) / (1 - rate / 100)
-        let maxPrice = max(0, Int((raw / 100).rounded(.down)) * 100)
+        let raw = Double(net - target) / (1 - min(rate, 99) / 100)
+        let maxPrice = raw.isFinite ? max(0, Int((raw / 100).rounded(.down)) * 100) : 0
         return BuyAdvice(sellsFor: sellFor, channel: channel, fee: fee, feeRate: feeRate, postage: postage,
                          payoutFee: payoutFee, payoutTo: wallet?.payoutTo, shop: shop, pointRate: rate,
                          target: target, maxPrice: maxPrice)

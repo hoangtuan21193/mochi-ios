@@ -44,11 +44,36 @@ extension Finance {
         var isLate: Bool { lastBusinessDay.map { $0 < deadline } ?? false }
     }
 
+    /// What stands between a move's deadline and its debit, so the banner
+    /// can say why the move cannot wait: nothing, a weekend, a holiday on a
+    /// weekday (Culture Day, the year-end bank days), or both run together.
+    enum BankGap: Equatable { case none, weekend, holiday, longWeekend }
+
+    /// The days strictly between `deadline` and `debit` that banks are shut.
+    static func bankGap(from deadline: Date, to debit: Date) -> BankGap {
+        let cal = Calendar.book
+        var d = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: deadline))!
+        let end = cal.startOfDay(for: debit)
+        var weekend = 0, holiday = 0
+        while d < end {
+            if !BusinessCalendar.isBusinessDay(d) {
+                if cal.isDateInWeekend(d) { weekend += 1 } else { holiday += 1 }
+            }
+            d = cal.date(byAdding: .day, value: 1, to: d)!
+        }
+        switch (weekend, holiday) {
+        case (0, 0): return .none
+        case (0, _): return .holiday
+        case (1...2, 0): return .weekend
+        default: return .longWeekend
+        }
+    }
+
     /// Each spendable account's walk through the forecast. Events with no
     /// account (a card with nowhere to pay from) are left out here; they
     /// still count in the household walk.
     static func accountForecast(_ data: AppData, to end: Date, today: Date = .now) -> [String: [AccountDay]] {
-        let cal = Calendar.current
+        let cal = Calendar.book
         var out: [String: [AccountDay]] = [:]
         let accounts = data.wallets.filter { !$0.isMarketplace }
         let list = events(data, from: today, to: end)
@@ -71,10 +96,14 @@ extension Finance {
     /// lowest point. One suggestion per short account: once it is made, the
     /// forecast is walked again with the move in it.
     static func transfersNeeded(_ data: AppData, to end: Date, today: Date = .now) -> [TransferSuggestion] {
-        let cal = Calendar.current
+        let cal = Calendar.book
         let walks = accountForecast(data, to: end, today: today)
         let list = events(data, from: today, to: end)
-        let now = Dictionary(uniqueKeysWithValues: data.wallets.filter { !$0.isMarketplace }.map { ($0.name, balance(of: $0, data)) })
+        // A book can hold two wallets of one name (an old one, or a merge);
+        // the last stands for the name, as in `accountForecast`, rather than
+        // trapping on the duplicate key.
+        let now = Dictionary(data.wallets.filter { !$0.isMarketplace }.map { ($0.name, balance(of: $0, data)) },
+                             uniquingKeysWith: { _, last in last })
         // Lowest point of each account over the whole window: what it could spare.
         var spare: [String: Int] = [:]
         for (name, days) in walks {
@@ -131,8 +160,9 @@ extension Finance {
         /// One account fails on `on`; `move` is the transfer that saves it,
         /// nil when no account of yours has that much to spare.
         case accountShort(AccountShortfall, move: TransferSuggestion?)
-        /// Each account clears, yet the household as a whole does not —
-        /// a card with nowhere set to pay from still has to be paid.
+        /// Each account clears, yet the household as a whole does not, or
+        /// goes under the safety reserve — a card with nowhere set to pay
+        /// from still has to be paid. `amount` counts the reserve.
         case householdShort(amount: Int, from: Date)
     }
 
@@ -144,7 +174,9 @@ extension Finance {
             let move = transfersNeeded(data, to: end, today: today).first { $0.to == first.account }
             return .accountShort(first, move: move)
         }
-        if let short = shortfall(paymentsDue(data, to: end, today: today)) {
+        // The household is held to the reserve (decision #45); one account
+        // is held to zero, where its debit actually fails.
+        if let short = shortfall(paymentsDue(data, to: end, today: today), reserve: data.safetyBuffer) {
             return .householdShort(amount: short.amount, from: short.from)
         }
         return .covered
@@ -166,7 +198,7 @@ extension Finance {
 
     /// Every card debit up to `end`, one entry a day, soonest first.
     static func cardDays(_ data: AppData, to end: Date, today: Date = .now) -> [CardDay] {
-        let cal = Calendar.current
+        let cal = Calendar.book
         let debits = events(data, from: today, to: end).filter { $0.kind == .card && $0.amount < 0 }
         let byDay = Dictionary(grouping: debits) { cal.startOfDay(for: $0.date) }
         return byDay.keys.sorted().map { d in
@@ -185,7 +217,7 @@ extension Finance {
     /// year, and how many readings there are. nil until there are two: one
     /// reading is a point, not a change.
     static func netWorthChangeThisYear(_ data: AppData, today: Date = .now) -> (change: Int, readings: Int)? {
-        let cal = Calendar.current
+        let cal = Calendar.book
         let year = cal.component(.year, from: today)
         let readings = (data.snapshots ?? []).filter { cal.component(.year, from: $0.date) == year }.sorted { $0.date < $1.date }
         guard readings.count >= 2, let first = readings.first else { return nil }
@@ -212,6 +244,14 @@ extension Finance {
             .reduce(0) { $0 + value(ofPoints: $1.points + effect(on: $1.name, data), in: $1) }
     }
 
+    /// Points tied to one shop (MapCamera), as points: the part of points
+    /// left out of net worth, so Net worth can say how much it leaves out.
+    /// Counted with what the book moved in or out, like `pointBalance`.
+    static func shopPoints(_ data: AppData) -> Int {
+        data.pointWallets.filter { $0.spendAnywhere != true }
+            .reduce(0) { $0 + pointBalance($1, data) }
+    }
+
     /// A trade's result, with its cash part and its points part.
     struct TradeResult: Equatable {
         let cash: Int
@@ -226,6 +266,7 @@ extension Finance {
         let cash = profit(item, data)
         var points = item.pointsEarned
         if !item.isSold { points += expectedPoints(item, channelName: item.plannedChannel, data) }
+        else if soldForPoints(item, data) { points += item.sale?.received ?? 0 }
         return TradeResult(cash: cash, points: points)
     }
 
@@ -238,74 +279,30 @@ extension Finance {
         }
     }
 
-    /// One month of selling: what it made with points, and how many sold.
-    struct MonthProfit: Equatable {
-        let month: Int
-        let result: TradeResult
-        let sold: Int
-    }
-
-    /// Twelve months of `year`, January first, each with what sold in it —
-    /// the Profit screen's columns. A month with nothing sold is a zero, not
-    /// a gap, so the year always reads left to right.
-    static func profitByMonth(_ data: AppData, year: Int) -> [MonthProfit] {
-        (1...12).map { m in
-            let period = Period.month(year: year, month: m)
-            let sold = data.items.filter { $0.sale.map { period.contains($0.date) } ?? false }
-            return MonthProfit(month: m, result: profitWithPoints(data, for: period), sold: sold.count)
-        }
-    }
-
     /// A sold item and what it made, for the best and worst of a year.
     struct ItemTrade: Equatable {
         let item: Item
         let result: TradeResult
     }
 
-    /// What sold in `year`, the most made first and the most lost first,
-    /// `count` of each. A trade that broke even is in neither.
-    static func extremeTrades(_ data: AppData, year: Int, count: Int = 3) -> (best: [ItemTrade], worst: [ItemTrade]) {
-        let period = Period.year(year)
-        let trades = data.items.filter { $0.sale.map { period.contains($0.date) } ?? false }
-            .map { ItemTrade(item: $0, result: trade($0, data)) }
-        let best = trades.filter { $0.result.total > 0 }.sorted { $0.result.total > $1.result.total }
-        let worst = trades.filter { $0.result.total < 0 }.sorted { $0.result.total < $1.result.total }
-        return (Array(best.prefix(count)), Array(worst.prefix(count)))
-    }
-
-    /// The years something sold in, oldest first, with `today`'s year always
-    /// there so the Profit screen opens on the year in hand.
-    static func saleYears(_ data: AppData, today: Date) -> [Int] {
-        let cal = Calendar.current
-        let years = Set(data.items.compactMap { $0.sale.map { cal.component(.year, from: $0.date) } })
-            .union([cal.component(.year, from: today)])
-        return years.sorted()
-    }
 }
 
 // MARK: - What the things for sale come to
 
 extension Finance {
-    /// The things marked for sale, as the Belongings tiles read them: what
-    /// was paid and the points it paid back, what selling them would bring
-    /// after fees, postage and withdrawing, and the result if all sold now —
-    /// cash and points apart, then together.
-    struct ResaleOutlook: Equatable {
-        let paid: Int
-        let pointsBack: Int
-        let wouldBring: Int
-        let ifAllSold: TradeResult
+}
+
+// MARK: - What a delete takes with it
+
+extension Finance {
+    /// Transactions filed under a spending category; deleting the category
+    /// leaves them with none, and Spending counts them as Other.
+    static func transactionsUsing(spendingCategory name: String, _ data: AppData) -> Int {
+        (data.transactions ?? []).filter { $0.category == name }.count
     }
 
-    static func resaleOutlook(_ data: AppData) -> ResaleOutlook {
-        let items = forSale(data)
-        let result = items.reduce(TradeResult(cash: 0, points: 0)) { sum, item in
-            let t = trade(item, data)
-            return TradeResult(cash: sum.cash + t.cash, points: sum.points + t.points)
-        }
-        return ResaleOutlook(paid: items.reduce(0) { $0 + $1.buyPrice },
-                             pointsBack: items.reduce(0) { $0 + $1.pointsEarned },
-                             wouldBring: liquidation(data),
-                             ifAllSold: result)
+    /// Belongings filed under an item category; deleting it leaves them with none.
+    static func itemsUsing(category name: String, _ data: AppData) -> Int {
+        data.items.filter { $0.categoryName == name }.count
     }
 }

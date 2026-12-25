@@ -81,6 +81,17 @@ struct Transaction: Identifiable, Codable, Hashable {
     /// The shop's 登録番号 (T + 13 digits) when a receipt showed it: the same
     /// shop next time, however OCR spells its name.
     var registration: String? = nil
+    /// The card or pass as Wallet named it on an Apple Pay tap ("楽天カード",
+    /// "Visa ••1234"), kept so the account picked for it in To review is the
+    /// one the next tap with that name lands on, without asking again.
+    var walletCard: String? = nil
+    /// The `LoanEvent` a repayment wrote, so deleting or changing the
+    /// repayment gives the loan back exactly what it took.
+    var loanEventID: String? = nil
+    /// Whether this spend was for the selling (true) or for home (false).
+    /// nil: not said on the spend itself; `Finance.isBusiness` then asks its
+    /// fixed cost and its category.
+    var business: Bool? = nil
 
     /// What this means for Spending: money out on living, less refunds.
     /// A split counts only the part that was yours.
@@ -97,6 +108,7 @@ extension Transaction {
     private enum CodingKeys: String, CodingKey {
         case id, date, amount, kind, account, toAccount, merchant, category, note, currency, foreignAmount, rate
         case itemID, scheduleID, source, needsReview, receiptFile, latitude, longitude, placeName, myShare, splitID, addedBy, registration
+        case walletCard, loanEventID, business
     }
     /// Every key but the essentials is optional on read: a book written by an
     /// earlier build of this very model must still open.
@@ -126,6 +138,9 @@ extension Transaction {
         splitID = try c.decodeIfPresent(String.self, forKey: .splitID)
         addedBy = try c.decodeIfPresent(String.self, forKey: .addedBy)
         registration = try c.decodeIfPresent(String.self, forKey: .registration)
+        walletCard = try c.decodeIfPresent(String.self, forKey: .walletCard)
+        loanEventID = try c.decodeIfPresent(String.self, forKey: .loanEventID)
+        business = try c.decodeIfPresent(Bool.self, forKey: .business)
     }
 }
 
@@ -138,21 +153,62 @@ struct SpendingCategory: Identifiable, Codable, Hashable {
     var symbol: String = "circle"
     /// Index into `Organic.chart`, so a category keeps its colour on every chart.
     var colorIndex: Int = 0
+    /// true for a cost of selling, false for a household one, nil when it
+    /// can be either.
+    var business: Bool? = nil
 
     /// What a fresh book starts with. Names stay English in the book (they are
     /// identity, like a currency's symbol); screens translate the built-ins.
-    static let defaults: [SpendingCategory] = [
-        .init(name: "Housing", symbol: "house", colorIndex: 0),
-        .init(name: "Groceries", symbol: "cart", colorIndex: 1),
-        .init(name: "Eating out", symbol: "fork.knife", colorIndex: 2),
+    /// The costs of selling. Kept apart from `defaults` because a book that
+    /// already has categories is given these once (`Store.openSellerBook`).
+    static let selling: [SpendingCategory] = [
+        .init(name: "Packaging", symbol: "shippingbox", colorIndex: 1, business: true),
+        .init(name: "Postage", symbol: "paperplane", colorIndex: 0, business: true),
+        .init(name: "Selling fees", symbol: "percent", colorIndex: 2, business: true),
+        .init(name: "Tools and supplies", symbol: "wrench.and.screwdriver", colorIndex: 3, business: true),
+    ]
+
+    /// The costs of selling a list has none of, by name.
+    static func missingSelling(from list: [SpendingCategory]) -> [SpendingCategory] {
+        selling.filter { s in !list.contains { $0.name.lowercased() == s.name.lowercased() } }
+    }
+
+    static let defaults: [SpendingCategory] = selling + [
+        .init(name: "Housing", symbol: "house", colorIndex: 0, business: false),
+        .init(name: "Groceries", symbol: "cart", colorIndex: 1, business: false),
+        .init(name: "Eating out", symbol: "fork.knife", colorIndex: 2, business: false),
         .init(name: "Transport", symbol: "tram", colorIndex: 3),
-        .init(name: "Household", symbol: "sofa", colorIndex: 4),
+        .init(name: "Household", symbol: "sofa", colorIndex: 4, business: false),
         .init(name: "Subscriptions", symbol: "repeat", colorIndex: 5),
-        .init(name: "Fun", symbol: "sparkles", colorIndex: 8),
-        .init(name: "Health", symbol: "cross.case", colorIndex: 4),
+        .init(name: "Fun", symbol: "sparkles", colorIndex: 8, business: false),
+        .init(name: "Health", symbol: "cross.case", colorIndex: 4, business: false),
         .init(name: "Utilities", symbol: "bolt", colorIndex: 7),
         .init(name: "Other", symbol: "ellipsis.circle", colorIndex: 6),
     ]
+
+    /// A category's name as a screen writes it. The built-in ones are English
+    /// in the book and translated here; one the user typed is shown as typed.
+    /// Only for drawing: what is picked, matched and saved stays the name.
+    static func shown(_ name: String) -> String {
+        switch name {
+        case "Packaging": String(localized: "Packaging")
+        case "Postage": String(localized: "Postage")
+        case "Selling fees": String(localized: "Selling fees")
+        case "Tools and supplies": String(localized: "Tools and supplies")
+        case "Housing": String(localized: "Housing")
+        case "Groceries": String(localized: "Groceries")
+        case "Eating out": String(localized: "Eating out")
+        case "Transport": String(localized: "Transport")
+        // Its own key: "Household" alone is the people sharing the book.
+        case "Household": String(localized: "category.household", defaultValue: "Household")
+        case "Subscriptions": String(localized: "Subscriptions")
+        case "Fun": String(localized: "Fun")
+        case "Health": String(localized: "Health")
+        case "Utilities": String(localized: "Utilities")
+        case "Other": String(localized: "Other")
+        default: name
+        }
+    }
 
     /// Where a `Recurring` bill lands when the app posts it on its day.
     static func forRecurring(_ raw: String) -> String {
@@ -167,13 +223,40 @@ struct SpendingCategory: Identifiable, Codable, Hashable {
 }
 
 extension SpendingCategory {
-    private enum CodingKeys: String, CodingKey { case id, name, symbol, colorIndex }
+    private enum CodingKeys: String, CodingKey { case id, name, symbol, colorIndex, business }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decodeIfPresent(String.self, forKey: .id) ?? UUID().uuidString
         name = try c.decode(String.self, forKey: .name)
         symbol = try c.decodeIfPresent(String.self, forKey: .symbol) ?? "circle"
         colorIndex = try c.decodeIfPresent(Int.self, forKey: .colorIndex) ?? 0
+        business = try c.decodeIfPresent(Bool.self, forKey: .business)
+    }
+}
+
+extension Transaction {
+    /// A purchase typed in by hand, with the item or on a spend turned into
+    /// one, was only ever the item's: it leaves with it. One read from a
+    /// receipt, Apple Pay, an email or a statement is money that really left.
+    var purchaseGoesWithItem: Bool { kind == .asset && source == .manual }
+
+    /// `list` once the items in `gone` have left the book, by deleting one,
+    /// undoing an import or importing a book without them: a purchase typed
+    /// with the item goes, and a scanned or tapped spend made a belonging is
+    /// a spend again, waiting for a category in To review. Anything else
+    /// only loses the link.
+    static func unlinking(_ list: [Transaction], gone: Set<String>) -> [Transaction] {
+        guard !gone.isEmpty else { return list }
+        var list = list
+        list.removeAll { $0.itemID.map(gone.contains) == true && $0.purchaseGoesWithItem }
+        for i in list.indices where list[i].itemID.map(gone.contains) == true {
+            list[i].itemID = nil
+            if list[i].kind == .asset {
+                list[i].kind = .spend
+                list[i].needsReview = true
+            }
+        }
+        return list
     }
 }
 

@@ -12,6 +12,9 @@ struct Metric: View {
     var labelColor: Color = Organic.n600
     /// `statValue` instead of `rowValue` — hero cards and tiles.
     var large: Bool = false
+    /// A display size for the one figure a form is about (Split this bill's
+    /// total); wins over `large`.
+    var display: CGFloat? = nil
     /// Draws its own tinted box (Stats tiles, Inventory summary).
     var boxed: Bool = false
     var fill: Color = Organic.n100
@@ -23,7 +26,7 @@ struct Metric: View {
             // stay the same size, and the spacer holds every value down on the
             // same line instead of letting each float under its own label.
             if boxed { Spacer(minLength: 2) }
-            Text(value).font(large ? Organic.statValue : Organic.rowValue)
+            Text(value).font(display.map(Organic.display) ?? (large ? Organic.statValue : Organic.rowValue))
                 .foregroundStyle(valueColor).lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity, maxHeight: boxed ? .infinity : nil, alignment: .topLeading)
@@ -36,16 +39,52 @@ struct Metric: View {
     }
 }
 
+/// The answer a form is being filled in for, pinned along the bottom of the
+/// screen with `.safeAreaInset(edge: .bottom)`: label and note on the left,
+/// the figure on the right. For a screen whose inputs push their result out
+/// of sight (Buy advice: three cards to type into, the answer under them) —
+/// the figure changes while the thumb is still on a field, where it can be
+/// seen. The full working stays in its card; this is the one figure.
+struct AnswerDock: View {
+    let label: LocalizedStringKey
+    let value: String
+    var note: String? = nil
+    var valueColor: Color = Organic.text
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Organic.Space.m) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label).font(Organic.metaStrong).foregroundStyle(Organic.n600)
+                if let note {
+                    Text(verbatim: note).font(Organic.caption).foregroundStyle(Organic.n600)
+                        .lineLimit(2)
+                }
+            }
+            Spacer(minLength: Organic.Space.m)
+            Text(verbatim: value).font(Organic.statValue).monospacedDigit()
+                .foregroundStyle(valueColor).lineLimit(1).minimumScaleFactor(0.7)
+                .contentTransition(.numericText())
+        }
+        .padding(.horizontal, Organic.Space.gutter)
+        .padding(.vertical, Organic.Space.m)
+        .frame(maxWidth: .infinity)
+        .background(Organic.n100)
+        .overlay(alignment: .top) { Hairline() }
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// Uppercase capsule tag: SOLD, NEW, CASH, POINT, an owner's name.
 struct Badge: View {
     enum Tone { case accent, sage, neutral }
     private let label: Text
     private let shout: Bool
     var tone: Tone = .neutral
-    /// A tag the app writes: SOLD, CASH, POINT. Translated, then shouted —
-    /// through `.textCase`, which follows the locale's own casing rules, and
-    /// which Japanese simply has nothing to do, so a kanji tag comes out as
-    /// written.
+    /// A tag the app writes: "Sold", "Cash", "Points". The key is in sentence
+    /// case, like every other string, so one word has one catalogue entry;
+    /// it is translated, then shouted through `.textCase`, which follows the
+    /// locale's own casing rules and has nothing to do in Japanese, so a
+    /// kanji tag comes out as written.
     init(_ key: LocalizedStringKey, tone: Tone = .neutral) {
         self.label = Text(key); self.tone = tone; self.shout = true
     }
@@ -177,24 +216,6 @@ struct EmptyNote: View {
     }
 }
 
-/// A callout strip inside a card: "Cash left after this date  ¥732,273".
-struct CalloutRow: View {
-    let label: LocalizedStringKey
-    let value: String
-    var positive: Bool = true
-    var body: some View {
-        HStack {
-            Text(label).font(Organic.captionStrong)
-            Spacer()
-            Text(value).font(Organic.rowValue)
-        }
-        .foregroundStyle(positive ? Organic.s900 : Organic.a900)
-        .padding(.horizontal, 11).padding(.vertical, Organic.Space.s)
-        .background(positive ? Organic.s100 : Organic.a100,
-                    in: RoundedRectangle(cornerRadius: Organic.rSmall, style: .continuous))
-    }
-}
-
 /// One line of a breakdown: label on the left, figure on the right. The
 /// plain shape for "cash + incoming − committed = safe": no tint, no box, so
 /// a stack of them reads as a sum rather than as five separate alerts.
@@ -280,7 +301,7 @@ extension View {
 // MARK: - Redesign parts
 
 /// A figure in a box, label over value with an optional line under it: the
-/// 2×2 grids at the top of Home, Spending, Net worth and Belongings.
+/// figures at the top of Stock, Money, Fixed costs, Expenses and Net worth.
 struct Tile: View {
     let label: LocalizedStringKey
     let value: String
@@ -292,7 +313,9 @@ struct Tile: View {
             Text(label).font(Organic.caption).foregroundStyle(Organic.n600)
             Text(verbatim: value).font(Organic.statValue).foregroundStyle(valueColor)
                 .lineLimit(1).minimumScaleFactor(0.6)
-            if let sub { Text(verbatim: sub).font(Organic.caption).foregroundStyle(subColor).lineLimit(2) }
+            // Three lines: a tile is a quarter of a wide screen's column, and
+            // "… tied to one shop" cut at two lost what the figure leaves out.
+            if let sub { Text(verbatim: sub).font(Organic.caption).foregroundStyle(subColor).lineLimit(3) }
         }
         .padding(Organic.Space.l)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -328,9 +351,14 @@ struct LeadMark: View {
     /// where the square would read as one more thing in a list.
     var round = false
     /// A word on a small pill across the bottom edge: which list a thing is
-    /// on (Belongings: TO SELL, TO USE, SOLD), so a list mixing them still reads. A
+    /// on (Stock: In stock, Mine, Sold), drawn in capitals, so a list mixing them still reads. A
     /// word, not a symbol: a tag or a house had to be learned.
     var corner: Corner? = nil
+    /// The mark grows with the text beside it, so the initials and the day
+    /// leaf still fit inside it, but by a third at most: past that it took
+    /// the width the row's name needs.
+    @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
+    private var scale: CGFloat { min(textScale, 1.33) }
 
     struct Corner {
         let text: LocalizedStringKey
@@ -341,13 +369,19 @@ struct LeadMark: View {
         square
             .overlay(alignment: .bottom) {
                 if let corner {
+                    // Written in sentence case so the catalogue holds the
+                    // list's own words; the capitals are only how it is drawn.
                     Text(corner.text)
                         .font(Organic.badge)
+                        .textCase(.uppercase)
                         .lineLimit(1).fixedSize()
                         .foregroundStyle(Organic.n100)
                         .padding(.horizontal, 5).padding(.vertical, 1)
                         .background(corner.tint, in: Capsule())
                         .overlay(Capsule().stroke(Organic.n100, lineWidth: 2))
+                        // The word is a tag on a picture: past this size it
+                        // outgrows the mark and covers the row's text.
+                        .dynamicTypeSize(...DynamicTypeSize.xLarge)
                         .offset(y: 7)
                 }
             }
@@ -365,8 +399,8 @@ struct LeadMark: View {
                 }
             }
         }
-        .frame(width: size, height: size)
-        .background(tint, in: RoundedRectangle(cornerRadius: round ? size / 2 : size * 0.28, style: .continuous))
+        .frame(width: size * scale, height: size * scale)
+        .background(tint, in: RoundedRectangle(cornerRadius: round ? size * scale / 2 : size * scale * 0.28, style: .continuous))
         .foregroundStyle(ink)
     }
 }
@@ -380,33 +414,52 @@ struct ListRow: View {
     var valueSub: String? = nil
     var valueColor: Color = Organic.text
     var subColor: Color = Organic.n600
+    /// The quieter line under the figure; `Organic.warn` when it asks for
+    /// something ("To confirm"), so it is not read as a settled state.
+    var valueSubColor: Color = Organic.n600
     var mark: LeadMark? = nil
     var chevron = false
     /// Semibold title: the line a list adds up to ("You keep"), or a row that
     /// is a way in rather than a thing ("Buy advice").
     var strong = false
+    /// Lines the sub may take; nil for one whose end is the point (which card
+    /// a withdrawal is for), however narrow the screen.
+    var subLines: Int? = 3
+    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
+        // At an accessibility size the figure goes under the name: beside it,
+        // "Imported · SMBC Card" left a shop's name one letter wide.
+        let stacked = typeSize.isAccessibilitySize && (value != nil || valueSub != nil)
         HStack(spacing: Organic.Space.l) {
             if let mark { mark }
             VStack(alignment: .leading, spacing: 2) {
                 // Two lines before an ellipsis: a name cut at "f/2…" loses what tells
                 // two lenses apart.
-                Text(verbatim: title).font(strong ? Organic.rowValue : Organic.row).lineLimit(2)
-                if let sub, !sub.isEmpty { Text(verbatim: sub).font(Organic.caption).foregroundStyle(subColor).lineLimit(3) }
+                Text(verbatim: title).font(strong ? Organic.rowValue : Organic.row)
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
+                if let sub, !sub.isEmpty {
+                    Text(verbatim: sub).font(Organic.caption).foregroundStyle(subColor)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : subLines)
+                        // A sub of two lines is two phrases: VoiceOver reads the
+                        // line break as nothing and runs them together.
+                        .accessibilityLabel(Text(verbatim: sub.replacingOccurrences(of: "\n", with: ", ")))
+                }
+                if stacked { figures(.leading).padding(.top, 2) }
             }
             Spacer(minLength: 8)
-            if value != nil || valueSub != nil {
-                VStack(alignment: .trailing, spacing: 2) {
-                    if let value { Text(verbatim: value).font(Organic.rowValue).foregroundStyle(valueColor) }
-                    if let valueSub { Text(verbatim: valueSub).font(Organic.meta).foregroundStyle(Organic.n600) }
-                }
-                .fixedSize()
-            }
+            if !stacked, value != nil || valueSub != nil { figures(.trailing).fixedSize() }
             if chevron { Image(systemName: "chevron.right").font(Organic.glyph).foregroundStyle(Organic.n500) }
         }
         .frame(minHeight: 44)
         .padding(.vertical, Organic.Space.row)
         .contentShape(Rectangle())
+    }
+
+    private func figures(_ side: HorizontalAlignment) -> some View {
+        VStack(alignment: side, spacing: 2) {
+            if let value { Text(verbatim: value).font(Organic.rowValue).foregroundStyle(valueColor) }
+            if let valueSub { Text(verbatim: valueSub).font(Organic.meta).foregroundStyle(valueSubColor) }
+        }
     }
 }
 
@@ -422,7 +475,33 @@ struct Verdict: View {
     }
 }
 
-/// A thin bar: how much of a budget or a goal is used.
+/// One step of a setup done outside Mochi (a Shortcuts automation): a
+/// number in a dark circle, what to do, and a quieter line on how. Steps sit
+/// in one `Card`, hairline between them, in the order they are done — the
+/// number is there because the order matters and the screen is left halfway.
+struct NumberedStep: View {
+    let number: Int
+    let title: LocalizedStringKey
+    var detail: LocalizedStringKey? = nil
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 26
+    var body: some View {
+        HStack(alignment: .top, spacing: Organic.Space.m) {
+            Text(verbatim: "\(number)").font(Organic.valueStrong)
+                .frame(width: size, height: size)
+                .background(Organic.text, in: Circle())
+                .foregroundStyle(Organic.n100)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(Organic.row)
+                if let detail { Text(detail).font(Organic.caption).foregroundStyle(Organic.n600) }
+            }
+            .padding(.top, 3)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.vertical, Organic.Space.row)
+    }
+}
+
+/// A thin bar: how much of a whole is used.
 struct ProgressBar: View {
     let fraction: Double
     var tint: Color = Organic.info
@@ -485,7 +564,7 @@ struct ListHeading: View {
     }
 }
 
-/// A pill of words over the camera picture: "Read on this iPhone · nothing
+/// A pill of words over the camera picture: "Read on your device · nothing
 /// uploaded". Says a fact; it is not a button.
 struct CameraPill: View {
     let text: LocalizedStringKey
@@ -559,11 +638,38 @@ struct LineOutline: Shape {
 /// One slice, column or stream of a total: what it is, how much, its colour,
 /// and a symbol when it has one (a category) — otherwise its initials.
 struct ChartShare: Identifiable {
-    var id: String { name }
+    /// The name in the book; two may be written alike once translated.
+    let id: String
     let name: String
     let amount: Int
     let color: Color
     var symbol: String? = nil
+}
+
+/// One share under a chart: its colour, name, amount and percent, with a
+/// bar against the largest share. Spending's list, and the month in brief
+/// beside Transactions' list. A share that rounds to nothing still shows.
+struct ShareLine: View {
+    let name: String
+    let amount: String
+    let percent: Int
+    let color: Color
+    /// The share against the largest one, 0…1.
+    let fraction: Double
+    var body: some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 8) {
+                Circle().fill(color).frame(width: 10, height: 10)
+                Text(verbatim: name).font(Organic.row).lineLimit(1)
+                Spacer()
+                Text(verbatim: amount).font(Organic.rowValue)
+                Text(verbatim: percent == 0 ? "<1%" : "\(percent)%").font(Organic.caption)
+                    .foregroundStyle(Organic.n600).frame(width: 36, alignment: .trailing)
+            }
+            ProgressBar(fraction: fraction, tint: color)
+        }
+        .padding(.vertical, 8)
+    }
 }
 
 /// The shares as a ring with the total in the hole.
@@ -571,20 +677,44 @@ struct ShareRing: View {
     let shares: [ChartShare]
     let total: String
     var body: some View {
-        ZStack {
-            Chart(shares) { s in
-                SectorMark(angle: .value("Amount", s.amount), innerRadius: .ratio(0.69))
-                    .foregroundStyle(s.color)
+        ChartFrame(base: 180) { height in
+            ZStack {
+                // A slice cannot be negative: a share that nets below zero has none.
+                Chart(shares.filter { $0.amount > 0 }) { s in
+                    SectorMark(angle: .value("Amount", s.amount), innerRadius: .ratio(0.69))
+                        .foregroundStyle(s.color)
+                }
+                .frame(width: height - 38, height: height - 38)
+                VStack(spacing: 2) {
+                    Text("Total").font(Organic.caption).foregroundStyle(Organic.n600)
+                    Text(verbatim: total).font(Organic.statValue)
+                }
             }
-            .frame(width: 142, height: 142)
-            VStack(spacing: 2) {
-                Text("Total").font(Organic.caption).foregroundStyle(Organic.n600)
-                Text(verbatim: total).font(Organic.statValue)
-            }
+            .frame(maxWidth: .infinity)
+            .frame(height: height)
         }
-        .frame(maxWidth: .infinity)
-        .frame(height: 180)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// A chart drawn at the height it has on a phone, taller where it is drawn
+/// wider (`Organic.chartHeight`): the width is measured, the height follows.
+struct ChartFrame<Content: View>: View {
+    let base: CGFloat
+    @ViewBuilder var content: (CGFloat) -> Content
+    @State private var width: CGFloat?
+    var body: some View {
+        content(Organic.chartHeight(base, width: width))
+            .frame(maxWidth: .infinity)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+}
+
+extension View {
+    /// A Swift Charts chart's height: `base` on a phone, taller where it is
+    /// drawn wider (`ChartFrame`). Net worth's line.
+    func chartHeight(_ base: CGFloat) -> some View {
+        ChartFrame(base: base) { self.frame(height: $0) }
     }
 }
 
@@ -597,8 +727,12 @@ struct ShareColumns: View {
     let short: (Int) -> String
     var height: CGFloat = 170
     var body: some View {
+        ChartFrame(base: height) { columns($0) }
+    }
+
+    private func columns(_ height: CGFloat) -> some View {
         let top = max(shares.map(\.amount).max() ?? 1, 1)
-        HStack(alignment: .bottom, spacing: Organic.Space.m) {
+        return HStack(alignment: .bottom, spacing: Organic.Space.m) {
             ForEach(shares) { s in
                 VStack(spacing: 6) {
                     Text(verbatim: short(s.amount)).font(Organic.metaStrong).lineLimit(1).minimumScaleFactor(0.7)
@@ -632,12 +766,16 @@ struct ProfitColumns: View {
     let months: [Month]
     var height: CGFloat = 110
     var body: some View {
+        ChartFrame(base: height) { columns($0) }
+    }
+
+    private func columns(_ height: CGFloat) -> some View {
         let up = max(months.map(\.total).max() ?? 0, 0)
         let down = max(-(months.map(\.total).min() ?? 0), 0)
         let span = CGFloat(max(up + down, 1))
         let above = height * CGFloat(up) / span
         let below = height * CGFloat(down) / span
-        VStack(spacing: Organic.Space.s) {
+        return VStack(spacing: Organic.Space.s) {
             HStack(alignment: .top, spacing: Organic.Space.xs) {
                 ForEach(months) { m in
                     VStack(spacing: 0) {
@@ -695,6 +833,10 @@ struct FlowChart: View {
     var height: CGFloat = 300
 
     var body: some View {
+        ChartFrame(base: height) { flow($0) }
+    }
+
+    private func flow(_ height: CGFloat) -> some View {
         GeometryReader { g in
             let layout = Layout(sources: sources, targets: targets, width: g.size.width, height: height)
             ZStack(alignment: .topLeading) {
@@ -723,8 +865,11 @@ struct FlowChart: View {
                 ForEach(Array(sources.enumerated()), id: \.element.id) { i, n in
                     label(n).offset(x: 0, y: i == 0 ? layout.sourceBars[0].lowerBound - 22 : layout.sourceBars[i].upperBound + 4)
                 }
+                // Bounded by the card's edge: on a phone about 136 pt are left,
+                // and "Entertainment ¥12,300" ran past it.
                 ForEach(Array(targets.enumerated()), id: \.element.id) { i, n in
-                    label(n).offset(x: layout.rightX + 14, y: layout.labelY[i])
+                    label(n, width: max(0, g.size.width - layout.rightX - 14))
+                        .offset(x: layout.rightX + 14, y: layout.labelY[i])
                 }
             }
         }
@@ -735,6 +880,15 @@ struct FlowChart: View {
     private func label(_ n: Node) -> some View {
         (Text(verbatim: n.name).font(Organic.captionStrong) + Text(verbatim: " " + n.value).font(Organic.caption).foregroundStyle(Organic.n600))
             .lineLimit(1).fixedSize()
+    }
+
+    /// A label held to `width`: the name gives way, the figure stays whole.
+    private func label(_ n: Node, width: CGFloat) -> some View {
+        HStack(spacing: 4) {
+            Text(verbatim: n.name).font(Organic.captionStrong).lineLimit(1).truncationMode(.tail)
+            Text(verbatim: n.value).font(Organic.caption).foregroundStyle(Organic.n600).lineLimit(1).fixedSize()
+        }
+        .frame(width: width, alignment: .leading)
     }
 
     /// Where every bar and stream sits: the left column takes the whole
@@ -752,20 +906,21 @@ struct FlowChart: View {
 
         init(sources: [Node], targets: [Node], width: CGFloat, height: CGFloat) {
             rightX = min(width * 0.56, width - 150)
-            let total = CGFloat(max(targets.reduce(0) { $0 + $1.amount }, 1))
+            let total = CGFloat(max(targets.reduce(0) { $0 + max($1.amount, 0) }, 1))
             let gap: CGFloat = 14, top: CGFloat = 12
             let right = height - top * 2 - gap * CGFloat(max(targets.count - 1, 0))
             let leftH = right * 0.8
             let leftTop = (height - leftH) / 2
             var y = leftTop
             for s in sources {
-                let h = leftH * CGFloat(s.amount) / total
+                // Never below zero: a range that runs backwards stops the app.
+                let h = leftH * CGFloat(max(s.amount, 0)) / total
                 sourceBars.append(y...(y + h)); y += h
             }
             var ty = top, ly = leftTop
             for t in targets {
                 let h = max(4, right * CGFloat(t.amount) / total)
-                let lh = leftH * CGFloat(t.amount) / total
+                let lh = leftH * CGFloat(max(t.amount, 0)) / total
                 targetBars.append(ty...(ty + h))
                 links.append(Link(from: ly...(ly + lh), to: ty...(ty + h), color: t.color))
                 ty += h + gap; ly += lh
@@ -793,17 +948,23 @@ struct MonthBars: View {
     var color: Color = Organic.chartColor(0)
     let onPick: (Date) -> Void
     var body: some View {
+        ChartFrame(base: 120) { drawn($0) }
+    }
+
+    /// `height` holds the bars and their figures; the tallest bar leaves
+    /// 24 pt above it for its figure.
+    private func drawn(_ height: CGFloat) -> some View {
         let top = max(bars.map(\.amount).max() ?? 1, 1)
-        VStack(spacing: 6) {
+        return VStack(spacing: 6) {
             HStack(alignment: .bottom, spacing: 14) {
                 ForEach(bars) { b in
-                    let on = Calendar.current.isDate(b.month, equalTo: selected, toGranularity: .month)
+                    let on = Calendar.book.isDate(b.month, equalTo: selected, toGranularity: .month)
                     Button { onPick(b.month) } label: {
                         VStack(spacing: 4) {
                             Text(verbatim: short(b.amount)).font(Organic.meta).foregroundStyle(Organic.n600)
                             UnevenRoundedRectangle(topLeadingRadius: 6, topTrailingRadius: 6)
                                 .fill(on ? color : color.opacity(0.25))
-                                .frame(height: max(2, 96 * CGFloat(b.amount) / CGFloat(top)))
+                                .frame(height: max(2, (height - 24) * CGFloat(b.amount) / CGFloat(top)))
                         }
                     }
                     .buttonStyle(.plain)
@@ -811,7 +972,7 @@ struct MonthBars: View {
                     .accessibilityLabel(Text(verbatim: "\(b.month.formatted(.dateTime.month(.wide))) \(short(b.amount))"))
                 }
             }
-            .frame(height: 120, alignment: .bottom)
+            .frame(height: height, alignment: .bottom)
             .overlay(alignment: .bottom) { Hairline() }
             HStack(spacing: 14) {
                 ForEach(bars) { b in
@@ -824,45 +985,24 @@ struct MonthBars: View {
     }
 }
 
-/// Net worth month by month, drawn small at the head of Wallet: a line with
-/// a soft fill, the latest reading ringed, a month name every other month.
-/// The one wealth line the app draws; its full chart is Net worth's.
-struct NetWorthLine: View {
-    let points: [(month: Date, value: Int)]
-    var color: Color = Organic.chartColor(0)
-    var body: some View {
-        let low = points.map(\.value).min() ?? 0
-        let high = points.map(\.value).max() ?? 1
-        let pad = max(1, (high - low) / 6)
-        Chart {
-            ForEach(points, id: \.month) { p in
-                // Plotted on the first of the month, not in the middle of a
-                // month-wide bin: the month names then stand under their points.
-                AreaMark(x: .value("Month", p.month), yStart: .value("Floor", low - pad), yEnd: .value("Net worth", p.value))
-                    .foregroundStyle(color.opacity(0.12))
-                LineMark(x: .value("Month", p.month), y: .value("Net worth", p.value))
-                    .foregroundStyle(color).lineStyle(StrokeStyle(lineWidth: 2))
-            }
-            if let last = points.last {
-                PointMark(x: .value("Month", last.month), y: .value("Net worth", last.value))
-                    .symbol { Circle().strokeBorder(color, lineWidth: 2).background(Circle().fill(Organic.n100)).frame(width: 9, height: 9) }
-            }
-        }
-        .chartYScale(domain: (low - pad)...(high + pad))
-        // Room at both ends so the first and last month names are not cut.
-        .chartXScale(range: .plotDimension(padding: 14))
-        .chartYAxis(.hidden)
-        .chartXAxis {
-            AxisMarks(values: .stride(by: .month, count: 2)) { _ in
-                AxisValueLabel(format: .dateTime.month(.abbreviated), anchor: .top).font(Organic.meta)
-            }
-        }
-        .frame(height: 90)
-        .accessibilityLabel("Net worth by month")
+/// Which unbroken run of months each reading belongs to, and whether it is
+/// alone in it. A month with no snapshot has no point (CLAUDE.md), so a
+/// line drawn as one series would join the months on either side of it and
+/// draw a reading that was never taken.
+func monthRuns(_ months: [Date]) -> (run: [Int], alone: [Bool]) {
+    let cal = Calendar.book
+    var run: [Int] = []
+    for (i, m) in months.enumerated() {
+        if i == 0 { run.append(0); continue }
+        let next = cal.date(byAdding: .month, value: 1, to: months[i - 1])
+        let joined = next.map { cal.isDate($0, equalTo: m, toGranularity: .month) } ?? false
+        run.append(joined ? run[i - 1] : run[i - 1] + 1)
     }
+    let sizes = Dictionary(grouping: run, by: { $0 }).mapValues(\.count)
+    return (run, run.map { sizes[$0] == 1 })
 }
 
-/// Figures that sit beside a total and are not in it ("Bought as belongings ·
+/// Figures that sit beside a total and are not in it ("Bought for stock ·
 /// not in the total"), on the info tint so they read as an aside.
 struct AsideStrip: View {
     struct Line: Identifiable {

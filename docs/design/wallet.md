@@ -12,7 +12,7 @@ Goals:
 - Mọi con số từ `Finance`, có test.
 
 Non-goals (v1):
-- Không có màn chi tiết tài khoản mới. Chạm vào dòng vẫn mở sheet sửa như cũ.
+- Không có màn chi tiết tài khoản mới. Chạm vào dòng vẫn mở sheet sửa như cũ. (Đã đổi 2026-12-24, #52: tài khoản mở trang riêng — docs/design/wallet-detail.md.)
 - Dark mode Wallet không có artboard riêng; dùng token như các màn khác.
 
 ## Nằm ở màn hình nào

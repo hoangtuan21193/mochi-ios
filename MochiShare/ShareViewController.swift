@@ -15,6 +15,7 @@ final class ShareViewController: UIViewController {
             self?.extensionContext?.completeRequest(returningItems: nil)
         }
         .environment(\.bookCurrency, model.currency)
+        .dynamicTypeSize(...Organic.maxTextSize)
         .tint(Organic.accent)
         .foregroundStyle(Organic.text)
         let host = UIHostingController(rootView: sheet)

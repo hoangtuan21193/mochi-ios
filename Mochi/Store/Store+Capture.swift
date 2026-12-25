@@ -17,9 +17,12 @@ extension Store {
         var shopReason: String
         var accountReason: String
         var categoryReason: String
-        /// A line worth tracking as a belonging, if one is — its price in the
+        /// A line worth keeping as stock, if one is — its price in the
         /// book's money, converted where the receipt is in another.
         var belongingLine: ReceiptDraft.Line?
+        /// Every priced line read, in the book's money: what "I bought
+        /// this to sell" offers when nothing was suggested (decision #50).
+        var lines: [ReceiptDraft.Line] = []
         /// Why the receipt is taken to be in another currency, when it is.
         var currencyReason: String?
     }
@@ -31,11 +34,13 @@ extension Store {
         t.latitude = latitude
         t.longitude = longitude
         t.registration = draft.registration
-        var shopReason = draft.merchant.isEmpty ? String(localized: "Not in the photo · type it, or scan the top")
-                                                : String(localized: "Read from the receipt")
+        // Empty when the shop is simply printed on the receipt: the whole
+        // screen was read from it, so only a gap or a guess gets a note.
+        var shopReason = draft.merchant.isEmpty ? String(localized: "Not in the photo · type it, or scan the top") : ""
         // Said only when there is a reason; the picker speaks for itself.
         var accountReason = ""
-        var categoryReason = String(localized: "Pick one")
+        // Empty until there is a reason: chips under the label already ask.
+        var categoryReason = ""
 
         // The same shop before: by registration number first, then by name.
         let before = transactions.sorted { $0.date > $1.date }.first { old in
@@ -59,15 +64,41 @@ extension Store {
             accountReason = String(localized: "PayPay on the receipt")
         } else if draft.payment == .cash, let w = data.wallets.first(where: { $0.name.localizedCaseInsensitiveContains("cash") || $0.name.contains("現金") }) {
             t.account = w.name
-            accountReason = String(localized: "Paid in cash")
+            accountReason = String(localized: "Cash on the receipt")
+        } else if draft.cardLast4 != nil || [.card, .iD, .quicPay].contains(draft.payment), !data.cards.isEmpty {
+            // Paid by card, but which one the receipt does not say. Never a
+            // bank or cash wallet: a card spend booked there leaves the bank
+            // today and is missing from the card's statement and Cards to pay.
+            let cardNames = Set(data.cards.map(\.name))
+            let used = Dictionary(grouping: transactions.filter { cardNames.contains($0.account) }, by: \.account)
+            // The reason says what the pick rests on, so a filled picker
+            // does not sit under an open question; "which card is it?" stays
+            // only where the receipt printed digits no card in the book has.
+            if let before, cardNames.contains(before.account) {
+                t.account = before.account
+                accountReason = String(localized: "Paid by card · the one you used here last time")
+            } else if let most = used.max(by: { $0.value.count < $1.value.count })?.key {
+                t.account = most
+                accountReason = String(localized: "Paid by card · the card you use most, check it")
+            } else {
+                t.account = data.cards[0].name
+                accountReason = data.cards.count == 1
+                    ? String(localized: "Paid by card · your only card")
+                    : String(localized: "Paid by card on the receipt · which card?")
+            }
+            if let last4 = draft.cardLast4 { accountReason = String(localized: "Card ending \(last4) · which card is it?") }
         } else if let before, !before.account.isEmpty {
             t.account = before.account
             accountReason = String(localized: "What you paid with there last time")
         } else if let last4 = draft.cardLast4 {
+            // No card in the book yet: nothing to book it on but a wallet.
             accountReason = String(localized: "Card ending \(last4) · which card is it?")
-            t.account = data.cards.first?.name ?? data.wallets.first?.name ?? ""
+            t.account = data.wallets.first?.name ?? ""
         } else {
             t.account = data.wallets.first?.name ?? ""
+            if [.card, .iD, .quicPay].contains(draft.payment) {
+                accountReason = String(localized: "Paid by card on the receipt · no card in the book yet")
+            }
         }
 
         // The category: a rule, then what was picked there before.
@@ -99,14 +130,22 @@ extension Store {
             return rate.map { Finance.convert(Double(price), rate: $0) }
         }
 
-        let threshold = Finance.rule(for: t.merchant, data)?.belongingOver ?? notificationPrefs.largeSpendOver
+        // Only which line is offered ready-made: a shop's own rule always
+        // picks one; the book-wide figure while Settings › Notifications ›
+        // Large spend is on. Any receipt can be put into stock from Check
+        // and save without either (decision #50).
+        let threshold = Finance.rule(for: t.merchant, data)?.belongingOver
+            ?? (notificationPrefs.largeSpend ? notificationPrefs.largeSpendOver : nil)
         let costly = draft.lines.compactMap { l in inBook(l.price).map { ReceiptDraft.Line(name: l.name, price: $0) } }
         let total = t.currency == nil ? draft.total : (t.amount == 0 ? nil : -t.amount)
-        let big = costly.filter { $0.price >= threshold }.max { $0.price < $1.price }
-            ?? ((total ?? 0) >= threshold && draft.lines.count <= 1 ? costly.first ?? .init(name: draft.merchant, price: total ?? 0) : nil)
+        let big: ReceiptDraft.Line? = threshold.flatMap { threshold in
+            costly.filter { $0.price >= threshold }.max { $0.price < $1.price }
+                ?? ((total ?? 0) >= threshold && draft.lines.count <= 1 ? costly.first ?? .init(name: draft.merchant, price: total ?? 0) : nil)
+        }
 
         return CaptureGuess(transaction: t, draft: draft, shopReason: shopReason, accountReason: accountReason,
-                            categoryReason: categoryReason, belongingLine: big, currencyReason: currencyReason)
+                            categoryReason: categoryReason, belongingLine: big,
+                            lines: costly.filter { $0.price > 0 }, currencyReason: currencyReason)
     }
 
     /// What the live camera has read so far, said the way the book knows it:

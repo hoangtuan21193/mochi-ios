@@ -90,7 +90,7 @@ struct ImportOldSheetTests {
         #expect(r5?.item.sale?.net == 478_750)
         #expect(r5?.item.sale?.channel == "PayPay Flea")
         #expect(r5?.item.buyPrice == 610_000)
-        #expect(Finance.realizedProfit(r5!.item) == -131_250)
+        #expect(Finance.realizedProfit(r5!.item, s.data) == -131_250)
 
         // 購入日 reads, and a row without one comes in dated today and says so.
         #expect(row(preview, "Sigma 56 F1.4 M43")?.item.boughtOn
@@ -102,7 +102,17 @@ struct ImportOldSheetTests {
         // is stock it still holds, so it comes in for sale with nowhere named
         // yet. Only a blank status lets the missing channel mean "keeping".
         #expect(row(preview, "Osprey Tenpo 33")?.item.keep == false)
-        #expect(row(preview, "Osprey Tenpo 33")?.warnings.contains { $0.contains("for sale") } == true)
+        #expect(row(preview, "Osprey Tenpo 33")?.warnings.contains { $0.contains("In stock") } == true)
+    }
+
+    /// With no status column, a blank Sell on means the thing is kept, and the
+    /// row says which list it lands on in Stock's own words.
+    @Test func aBlankChannelWithNoStatusLandsUnderMineAndSaysSo() {
+        let s = store()
+        let preview = s.parseImport("Item\tBuy\tSell on\nTripod\t¥9,000\t")
+        #expect(preview.rows.first?.item.keep == true)
+        #expect(preview.rows.first?.warnings.contains { $0.contains("under Mine") } == true)
+        #expect(preview.rows.first?.warnings.contains { $0.contains("Keeping") } == false)
     }
 
     @Test func theSamePurchaseTwiceIsFlaggedAndStillImportsWhenAskedFor() {
@@ -137,13 +147,13 @@ struct ImportOldSheetTests {
         let s = store()
         #expect(s.commitImport(s.parseImport(Self.sheet), source: "Test") == 8)
         // Every row now matches something in the book, so the second paste
-        // adds nothing. The two sold rows land on the items they describe —
-        // writing the same sale they already carry — and the book stays eight.
+        // adds nothing. The two sold rows describe items the book already
+        // sold, so they are repeats too: laying them over would replace the
+        // sale the book keeps, and the fields no sheet carries.
         let again = s.parseImport(Self.sheet)
-        #expect(again.includedCount == 2)
-        #expect(again.rows.filter { $0.isUpdate }.map { $0.item.name } == ["EOS R5 Mark II", "OM1 MK2"])
-        #expect(again.rows.filter { $0.include && !$0.isUpdate }.isEmpty)
-        #expect(s.commitImport(again, source: "Test") == 2)
+        #expect(again.includedCount == 0)
+        #expect(!again.rows.contains { $0.isUpdate })
+        #expect(s.commitImport(again, source: "Test") == 0)
         #expect(s.data.items.count == 8)
     }
     /// Item, 購入日 and Buy on Market decide it, and nothing else does. The
@@ -228,6 +238,46 @@ struct ImportOldSheetTests {
         #expect(s.data.items.first { $0.name == "Sigma 56 F1.4 M43" }?.isSold == false)
     }
 
+    static let soldSigma = "Item\t購入日\tBuy\tBuy on Market\tSold?\tSell Price\tSell on\tSold date\tIncome\n" +
+        "Sigma 56 F1.4 M43\t2024/02/08\t¥40,000\tKitamura\tTRUE\t¥44,000\tMercari\t2026/06/01\t¥38,600"
+
+    /// A sold row over a purchase the book has booked says it sold, and
+    /// nothing about what paid: the item keeps the price and account its
+    /// asset transaction was booked with, so the two never disagree.
+    @Test func aSoldRowKeepsTheBookedPurchase() {
+        let s = store()
+        #expect(s.commitImport(s.parseImport(Self.sheet), source: "Test") == 8)
+        let sigma = s.data.items.first { $0.name == "Sigma 56 F1.4 M43" }!
+        s.data.wallets = [Wallet(name: "Bank", balance: 100_000)]
+        s.data.items[s.data.items.firstIndex { $0.id == sigma.id }!].cardName = "Bank"
+        var bought = Transaction(date: sigma.boughtOn, amount: -36_500, kind: .asset, account: "Bank", merchant: "Kitamura")
+        bought.itemID = sigma.id
+        s.data.transactions = [bought]
+        #expect(s.commitImport(s.parseImport(Self.soldSigma), source: "Test") == 1)
+        let after = s.data.items.first { $0.id == sigma.id }!
+        #expect(after.isSold)
+        #expect(after.buyPrice == 36_500)
+        #expect(after.cardName == "Bank")
+        #expect(s.data.transactions?.first?.amount == -36_500)
+    }
+
+    /// Undo puts back an item the import marked sold only while it reads as
+    /// the import left it; one edited since keeps what was done to it.
+    @Test func undoLeavesAnItemChangedSinceTheImport() {
+        let s = store()
+        #expect(s.commitImport(s.parseImport(Self.sheet), source: "Test") == 8)
+        let id = s.data.items.first { $0.name == "Sigma 56 F1.4 M43" }!.id
+        #expect(s.commitImport(s.parseImport(Self.soldSigma), source: "Test") == 1)
+        let batch = s.importHistory.first!
+        #expect(s.updatesToPutBack(batch).count == 1)
+        let ix = s.data.items.firstIndex { $0.id == id }!
+        s.data.items[ix].sale?.price = 45_000
+        #expect(s.updatesToPutBack(batch).isEmpty)
+        #expect(s.updatesChangedSince(batch) == 1)
+        #expect(s.deleteImportBatch(batch) == 0)
+        #expect(s.data.items.first { $0.id == id }?.sale?.price == 45_000)
+    }
+
     /// The rows land in the book in the order the sheet wrote them, and the
     /// duplicate chips open on "Skip them" — nothing flagged is switched on
     /// until the reader switches it on.
@@ -237,11 +287,12 @@ struct ImportOldSheetTests {
         #expect(s.data.items.prefix(3).map(\.name)
                 == ["Osprey Tenpo 33", "OM BLX-1 Battery", "Olympus MC-14"])
 
-        // Seven repeats to skip; the two sold rows are updates, not repeats.
+        // Every row is a repeat now. The two sold rows landed sold, so the
+        // book is not behind them: they are not updates, and nothing is on.
         let again = s.parseImport(Self.sheet)
-        #expect(again.duplicateCount == 7)
+        #expect(again.duplicateCount == 9)
         #expect(again.includedDuplicateCount == 0)
-        #expect(again.rows.filter { $0.include }.allSatisfy { $0.isUpdate })
+        #expect(!again.rows.contains { $0.include || $0.isUpdate })
     }
     /// The same book kept a second way: no 購入日 column at all, so every row
     /// comes in dated today. Two lines that agree on name and market are then
@@ -291,5 +342,134 @@ struct ImportOldSheetTests {
                 == ["Osprey Tenpo 33", "OM BLX-1 Battery", "OM BLX-1 Battery", "Z8", "Z8"])
         // Both Z8s, at the prices the sheet gave them.
         #expect(s.data.items.filter { $0.name == "Z8" }.map(\.buyPrice) == [450_000, 460_000])
+    }
+
+    /// A dated sheet with a blank date on some lines: those lines are dated
+    /// today by the app, which tells nothing apart. Two of them alike both
+    /// come in, and one marked sold never writes over a thing added today.
+    @Test func aBlankDateInADatedSheetIsNotAPurchaseDate() {
+        let s = store()
+        s.data.items = [Item(name: "Peak Design strap", boughtOn: .now, buyPrice: 6_000, boughtFrom: "Mercari",
+                             cardName: "", estimatedPrice: 6_000, plannedChannel: "Mercari")]
+        let sheet =
+            "Sold?\tItem\t購入日\tBuy\tBuy on Market\tSell Price\tSell on\n" +
+            "FALSE\tChair\t\t¥3,000\tIKEA\t\t\n" +
+            "FALSE\tChair\t\t¥3,000\tIKEA\t\t\n" +
+            "TRUE\tPeak Design strap\t\t¥6,000\tMercari\t¥7,000\tMercari\n"
+        let preview = s.parseImport(sheet)
+        let chairs = preview.rows.filter { $0.item.name == "Chair" }
+        #expect(chairs.count == 2)
+        #expect(chairs.allSatisfy { $0.include })
+        #expect(chairs.map(\.duplicate) == [.none, .sameNameOnly])
+        // Left off like any repeat, and never laid over the strap added today.
+        let strap = row(preview, "Peak Design strap")
+        #expect(strap?.updates == nil)
+        #expect(strap?.include == false)
+    }
+
+    /// The book holds a chair bought at IKEA today and a dateless sheet has
+    /// two. The first is the book's own and is left off; the second the
+    /// preview lets in, and it lands. Pressing the button again writes nothing.
+    @Test func aSecondChairThePreviewLetsInLands() {
+        let s = store()
+        s.data.items = [Item(name: "Chair", boughtOn: .now, buyPrice: 3_000, boughtFrom: "IKEA",
+                             cardName: "", estimatedPrice: 0, plannedChannel: "")]
+        let sheet = "Item\tBuy\tBuy on Market\nChair\t¥3,000\tIKEA\nChair\t¥3,000\tIKEA\n"
+        let preview = s.parseImport(sheet)
+        #expect(preview.rows.map(\.include) == [false, true])
+        #expect(preview.includedCount == 1)
+        #expect(s.commitImport(preview, source: "Test") == 1)
+        #expect(s.data.items.filter { $0.name == "Chair" }.count == 2)
+        #expect(s.commitImport(preview, source: "Test") == 0)
+        #expect(s.data.items.filter { $0.name == "Chair" }.count == 2)
+    }
+
+    /// "Import anyway" brings both chairs in beside the book's.
+    @Test func importAnywayBringsBothChairsIn() {
+        let s = store()
+        s.data.items = [Item(name: "Chair", boughtOn: .now, buyPrice: 3_000, boughtFrom: "IKEA",
+                             cardName: "", estimatedPrice: 0, plannedChannel: "")]
+        var preview = s.parseImport("Item\tBuy\tBuy on Market\nChair\t¥3,000\tIKEA\nChair\t¥3,000\tIKEA\n")
+        for i in preview.rows.indices { preview.rows[i].include = true }
+        #expect(s.commitImport(preview, source: "Test") == 2)
+        #expect(s.data.items.filter { $0.name == "Chair" }.count == 3)
+    }
+
+    /// Import's example has one cell per header name, reads as one for-sale
+    /// and one sold row, and names nothing the book already holds, so pasting
+    /// it shows no duplicate badges.
+    @Test func theImportExampleLinesUpWithItsHeader() {
+        let s = Store(data: .empty)
+        s.data = AppData.sample
+        s.data.items.append(Item(name: "Something you bought", boughtOn: .now, buyPrice: 1, boughtFrom: "", cardName: "", estimatedPrice: 0, plannedChannel: ""))
+        let lines = s.importExample.components(separatedBy: "\n").map { $0.components(separatedBy: "\t") }
+        #expect(lines.count == 3)
+        #expect(lines.allSatisfy { $0.count == Store.exportColumns.count })
+        let preview = s.parseImport(s.importExample)
+        #expect(preview.rows.count == 2)
+        #expect(preview.rows.map(\.item.isSold) == [false, true])
+        #expect(preview.rows.allSatisfy { $0.duplicate == .none })
+        #expect(preview.rows.first?.item.name == "Something you bought 2")
+    }
+
+    /// The app says To sell / To use / Sold everywhere, so a sheet that says
+    /// it the same way reads back the same way — "to use" was taken as stock
+    /// to sell — and Export writes those words.
+    @Test func theAppsOwnStatusWordsReadBack() {
+        let s = Store(data: .empty)
+        let sheet = "Name\tStatus\tBuy\n" +
+            "Lens\tto use\t1000\nBody\tto sell\t2000\nBag\tkeep\t300\nTripod\tfor sale\t400"
+        let preview = s.parseImport(sheet)
+        #expect(preview.rows.map(\.item.keep) == [true, false, true, false])
+        #expect(preview.rows.allSatisfy { !$0.item.isSold })
+
+        s.data.items = [Item(name: "Kept", boughtOn: .now, buyPrice: 1, boughtFrom: "", cardName: "", estimatedPrice: 0, plannedChannel: ""),
+                        Item(name: "Stock", boughtOn: .now, buyPrice: 1, boughtFrom: "", cardName: "", estimatedPrice: 0, plannedChannel: "Mercari")]
+        s.data.items[0].keep = true
+        let out = s.exportText(format: .tsv, scope: .all).components(separatedBy: "\n").dropFirst()
+            .map { $0.components(separatedBy: "\t")[2] }
+        #expect(Array(out) == ["to use", "to sell"])
+        let back = s.parseImport(s.exportText(format: .tsv, scope: .all))
+        #expect(back.rows.map(\.item.keep) == [true, false])
+    }
+
+    /// Export writes the worth column as "Worth", a full word, and a sheet
+    /// saved by an older build with "Est" still reads into the same field.
+    @Test func worthColumnIsWrittenInFullAndEstStillReads() {
+        #expect(Store.exportColumns.contains("Worth"))
+        #expect(!Store.exportColumns.contains("Est"))
+        let s = Store(data: .empty)
+        for header in ["Worth", "Est"] {
+            let preview = s.parseImport("Name\t\(header)\nTripod\t12000")
+            #expect(preview.rows.first?.item.estimatedPrice == 12_000)
+            #expect(preview.usedColumns == ["Name", "Worth"])
+        }
+    }
+
+    /// Every exported row has a cell per header, and a sold item comes back
+    /// through Import with its sold price, sold date, postage, accessories
+    /// and condition where they were.
+    @Test func anExportedSoldItemReadsBackInPlace() {
+        let s = Store(data: .empty)
+        let cal = Calendar.current
+        let bought = cal.date(from: DateComponents(year: 2026, month: 3, day: 2, hour: 12))!
+        let soldOn = cal.date(from: DateComponents(year: 2026, month: 4, day: 9, hour: 12))!
+        var lens = Item(name: "Lens", boughtOn: bought, buyPrice: 40_000, boughtFrom: "MapCamera", cardName: "",
+                        estimatedPrice: 50_000, plannedChannel: "Mercari")
+        lens.accessories = "Hood"
+        lens.condition = "Mint"
+        lens.sale = SaleRecord(price: 52_000, channel: "Mercari", net: 46_000, date: soldOn)
+        lens.sale?.shipping = 750
+        s.data.items = [lens]
+        let text = s.exportText(format: .tsv, scope: .all)
+        let lines = text.components(separatedBy: "\n").map { $0.components(separatedBy: "\t") }
+        #expect(lines.allSatisfy { $0.count == Store.exportColumns.count })
+        s.data.items = []
+        let back = s.parseImport(text).rows.first?.item
+        #expect(back?.sale?.price == 52_000)
+        #expect(back.flatMap { $0.sale.map { cal.isDate($0.date, inSameDayAs: soldOn) } } == true)
+        #expect(back?.shippingFee == 750)
+        #expect(back?.accessories == "Hood")
+        #expect(back?.condition == "Mint")
     }
 }

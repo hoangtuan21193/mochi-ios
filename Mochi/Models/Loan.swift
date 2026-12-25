@@ -34,5 +34,9 @@ struct LoanEvent: Identifiable, Codable, Hashable {
     var id: String = UUID().uuidString
     var date: Date
     var title: String
+    /// The figure as shown in the history, currency and all.
     var amount: String
+    /// The same figure as a number, so deleting a split bill can take exactly
+    /// its share back off the loan. Optional: older books have only the text.
+    var value: Int? = nil
 }

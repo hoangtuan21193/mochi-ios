@@ -37,7 +37,7 @@ Ví dụ: chụp hoá đơn.
 4. Người dùng xác nhận → `store.addTransaction` (áp luật) → `Store.log` → `save()`.
 5. `save()` ghi file, rồi `publishWidgetSnapshot()` cho widget.
 
-Ví dụ: lương về. App không tự ghi gì (decision #40): tới ngày, lương hiện ở Plan › Recurring › To confirm (`Finance.duePostings`); bấm Received → `store.confirmSchedule` ghi giao dịch `source: .recurring` với `scheduleID` vào đúng ngày, và cùng lịch cùng ngày chỉ ghi một lần.
+Ví dụ: lương về. App không tự ghi gì (decision #40): tới ngày, lương hiện ở Money › Fixed costs › To confirm (`Finance.duePostings`); bấm Received → `store.confirmSchedule` ghi giao dịch `source: .recurring` với `scheduleID` vào đúng ngày, và cùng lịch cùng ngày chỉ ghi một lần.
 
 ## Dữ liệu lưu trữ
 
@@ -58,7 +58,7 @@ Ví dụ: lương về. App không tự ghi gì (decision #40): tới ngày, lư
 ### Save / load
 
 - `save()`: encode → **bỏ qua** nếu giống lần ghi trước → copy file cũ vào backup ngày (nếu hôm nay chưa có) → ghi atomic.
-- `load()` lỗi: copy file sang `mochi.unreadable.json` *trước* mọi save, báo lỗi, giữ book trong bộ nhớ.
+- `load()` lỗi: copy file sang `mochi.unreadable-<yyyy-MM-dd-HHmmss>.json` (một lần: file rescue cùng nội dung thì dùng lại) *trước* mọi save, báo lỗi, giữ book trong bộ nhớ; sau đó `save()` không ghi gì cho tới khi khôi phục bản sao, import book hoặc xoá hết.
 - Chi tiết: [design/local-backups.md](design/local-backups.md).
 
 ## Thời gian
@@ -107,4 +107,4 @@ Ví dụ: lương về. App không tự ghi gì (decision #40): tới ngày, lư
 | Flag | Tác dụng |
 |---|---|
 | `-demo 1` | nạp lại book mẫu (`SampleData`) — **xoá dữ liệu hiện có của simulator** |
-| `-tab N` | mở tab N: 0 Home · 1 Transactions · 2 Wallet · 3 Belongings · 4 Plan |
+| `-tab N` | mở tab N: 0 Home · 1 Stock · 2 Money · 3 Reports |

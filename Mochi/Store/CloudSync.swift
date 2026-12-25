@@ -26,15 +26,16 @@ enum CloudSync {
 
     private static var database: CKDatabase { CKContainer(identifier: containerID).privateCloudDatabase }
 
-    /// Sends the book up. Creates the zone the first time.
-    static func push(_ data: AppData) async throws {
+    /// Sends the book up, stamped with when it was written on this phone.
+    /// Creates the zone the first time.
+    static func push(_ data: AppData, savedAt: Date) async throws {
         guard isEnabled else { return }
         _ = try? await database.modifyRecordZones(saving: [CKRecordZone(zoneID: zone)], deleting: [])
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("cloud-book.json")
         try JSONEncoder().encode(data).write(to: url, options: .atomic)
         let record = (try? await database.record(for: recordID)) ?? CKRecord(recordType: "Book", recordID: recordID)
         record["file"] = CKAsset(fileURL: url)
-        record["savedAt"] = Date.now as NSDate
+        record["savedAt"] = savedAt as NSDate
         _ = try await database.modifyRecords(saving: [record], deleting: [], savePolicy: .changedKeys)
     }
 
