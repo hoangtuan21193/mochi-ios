@@ -1,21 +1,16 @@
 import SwiftUI
 
-/// Home. What you have first, then what the cards take this round, from
-/// which account, whether each account can pay it and what is left after —
-/// the fastest ways to record something, and the long figures one tap from
-/// their own screens. No list of what is coming: salary and the Every month
-/// bills are plans to follow on Plan › Recurring, not money on its way. Every number is a `Store` property; the
-/// view only lays them out.
+/// Home. Did selling make money this month, what is waiting to be done, can
+/// the cards be paid, what money is there and what is still in stock: each a
+/// card, each one tap from its own screen. Every number is a `Store`
+/// property; the view only lays them out.
 struct HomeView: View {
     @Environment(Store.self) private var store
     @Environment(Router.self) private var router
     @State private var move: Finance.TransferSuggestion?
-    @State private var addingItem = false
-    /// What "You have" is made of stays folded: the total answers the
-    /// question, the lines are for when it looks wrong.
-    @AppStorage("home.haveParts") private var haveParts = false
+    @State private var importing = false
     /// The amounts on Home hidden, for when someone can see the screen.
-    /// This phone only, like the fold: it is about who is looking.
+    /// This phone only: it is about who is looking.
     @AppStorage("home.hideAmounts") private var hideAmounts = false
 
     var body: some View {
@@ -23,24 +18,44 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Organic.Space.l) {
                     header
-                    // Wide screens: what you have and what to pay on the left,
-                    // the long figures on the right.
-                    AdaptiveColumns {
-                        haveCard
-                        if !store.data.cards.isEmpty { cardsCard }
-                        captureRow
-                    } trailing: {
-                        if store.isEmptyBook { startCard } else { tiles }
+                    if store.loadFailed, let problem = store.saveError {
+                        NotSavingCard(problem: problem) {
+                            NavigationLink { YourDataView() } label: {
+                                Text("Open Your data").font(Organic.valueStrong).foregroundStyle(Organic.accent)
+                            }
+                            .padding(.top, 8)
+                        }
+                    } else if store.isEmptyBook {
+                        startCard.readableWidth()
+                    } else {
+                        // Wide screens: how selling went and what to do on the
+                        // left, the money and the stock on the right.
+                        AdaptiveColumns {
+                            // A book with accounts and nothing bought yet still
+                            // has its first steps to take.
+                            if store.data.items.isEmpty { startCard } else { profitCard }
+                            toDo
+                        } trailing: {
+                            if !store.data.cards.isEmpty { cardsCard }
+                            haveCard
+                            if !store.data.items.isEmpty { stockCard }
+                        }
                     }
                 }
                 .padding(.horizontal, Organic.Space.gutter).padding(.bottom, Organic.Space.gutter)
             }
+            // The bar is hidden for the header above, so nothing covered the
+            // status bar and the cards scrolled under the clock and battery.
+            // A zero-height inset whose background fills the safe area above it.
+            .safeAreaInset(edge: .top, spacing: 0) {
+                Color.clear.frame(maxWidth: .infinity).frame(height: 0).background(Organic.bg)
+            }
             .background(Organic.bg)
+            .addButton()
             .navigationTitle("Home")
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(item: $move) { MoveSuggestionView(suggestion: $0) }
-            // Bought to sell starts at the price question; the item is added from there.
-            .sheet(isPresented: $addingItem) { ItemEditorView(item: nil).wideSheet() }
+            .formCover(isPresented: $importing) { ImportView() }
         }
     }
 
@@ -56,28 +71,18 @@ struct HomeView: View {
                 Text("Home").font(Organic.screenTitle)
             }
             Spacer()
-            NavigationLink { SettingsView() } label: {
-                Image(systemName: "gearshape").font(.title3)
-                    .frame(width: 44, height: 44)
-                    .background(Organic.n100, in: Circle())
-                    .overlay(Circle().stroke(Organic.n300, lineWidth: Organic.stroke))
-                    .foregroundStyle(Organic.text)
-            }
-            .accessibilityLabel("Settings")
+            HeaderLink(symbol: "gearshape", label: "Settings") { SettingsView() }
         }
         .padding(.top, Organic.Space.s)
     }
 
     /// "before the long weekend": why the move cannot wait for the day before the debit.
     private func before(_ m: Finance.TransferSuggestion) -> String {
-        let cal = Calendar.current
-        var d = cal.date(byAdding: .day, value: 1, to: m.deadline)!
-        var off = 0
-        while d < m.debitDate { if !BusinessCalendar.isBusinessDay(d) { off += 1 }; d = cal.date(byAdding: .day, value: 1, to: d)! }
-        switch off {
-        case 0: return String(localized: "before the \(dayMonth(m.debitDate)) debit")
-        case 1...2: return String(localized: "before the weekend")
-        default: return String(localized: "before the long weekend")
+        switch Finance.bankGap(from: m.deadline, to: m.debitDate) {
+        case .none: return String(localized: "before the \(dayMonth(m.debitDate)) debit")
+        case .weekend: return String(localized: "before the weekend")
+        case .holiday: return String(localized: "before the holiday")
+        case .longWeekend: return String(localized: "before the long weekend")
         }
     }
     /// The business day before the debit has passed (it is the weekend now):
@@ -88,48 +93,165 @@ struct HomeView: View {
     }
     private func dayMonth(_ d: Date) -> String { d.formatted(.dateTime.day().month(.abbreviated)) }
 
+    /// The way into the screen a card is about, at the end of its first line.
+    private func link(_ text: LocalizedStringKey) -> some View {
+        Text(text).font(Organic.value).foregroundStyle(Organic.accent)
+    }
+
+    // MARK: - Profit this month
+
+    /// The one hero on Home: what selling made this month, over the lines it
+    /// is the sum of. Points stand beside it, never in it.
+    private var profitCard: some View {
+        let r = store.businessThisMonth
+        let last = store.businessLastMonth
+        return Button {
+            // This card is this month's: Reports opens on it, not on the
+            // year or the month it was last left at.
+            UserDefaults.standard.set("month", forKey: "reports.period")
+            router.openReports(part: .profit, containing: .now)
+        } label: {
+            Card {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("Profit in \(Date.now.monthInSentence())")
+                            .font(Organic.captionStrong).foregroundStyle(Organic.n600)
+                        Spacer()
+                        link("Reports ›")
+                    }
+                    // A month with neither a sale nor a cost has no result: ¥0
+                    // over a row of zeros reads as one.
+                    if r.sold > 0 || r.expenses != 0 {
+                        Text(verbatim: shownSigned(r.profit))
+                            .font(Organic.hero).lineLimit(1).minimumScaleFactor(0.6)
+                            .foregroundStyle(hideAmounts || r.profit == 0 ? Organic.text : r.profit < 0 ? Organic.a700 : Organic.s700)
+                            .privacySensitive()
+                    }
+                    if r.sold == 0 { EmptyNote("Nothing sold yet this month.") }
+                }
+                VStack(spacing: 0) {
+                    if r.sold > 0 {
+                        LineRow(label: "Sales", value: shown(r.sales))
+                        LineRow(label: "Goods", value: shownSigned(-r.goods))
+                        if r.feesAndPostage != 0 { LineRow(label: "Fees and postage", value: shownSigned(-r.feesAndPostage)) }
+                        if r.refunds != 0 { LineRow(label: "Refunds", value: shownSigned(-r.refunds)) }
+                    }
+                    if r.expenses != 0 { LineRow(label: "Business expenses", value: shownSigned(-r.expenses)) }
+                }
+                .privacySensitive()
+                VStack(alignment: .leading, spacing: 2) {
+                    if r.points > 0 { Text("+\(hideAmounts ? "••••••" : r.points.formatted()) pt in points, not counted in the profit") }
+                    if last.sold > 0 || last.expenses != 0 { Text("Last month: \(shownSigned(last.profit))") }
+                }
+                .font(Organic.caption).foregroundStyle(Organic.n600)
+                .privacySensitive()
+                .padding(.top, Organic.Space.xs)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).foregroundStyle(Organic.text)
+    }
+
+    // MARK: - To do
+
+    private struct ToDo: Identifiable {
+        var id: String { symbol }
+        let symbol: String
+        let title: String
+        var sub: String? = nil
+        let open: () -> Void
+    }
+
+    /// Only what there is to do: a row at zero is not one. Each opens the list
+    /// its number counts.
+    private var toDoRows: [ToDo] {
+        let t = store.sellerToDo
+        var rows: [ToDo] = []
+        if t.toShip > 0 {
+            rows.append(ToDo(symbol: "shippingbox", title: String(localized: "\(t.toShip) to ship")) { router.openStock(filter: .toShip) })
+        }
+        if t.toConfirm > 0 {
+            rows.append(ToDo(symbol: "calendar.badge.checkmark", title: String(localized: "\(t.toConfirm) to confirm"),
+                             sub: String(localized: "Salary, bills and debits whose day has come")) { router.openMoney(part: .fixed) })
+        }
+        if t.toReview > 0 {
+            rows.append(ToDo(symbol: "questionmark.circle", title: String(localized: "\(t.toReview) to review"),
+                             sub: String(localized: "Transactions with something to check")) { router.review() })
+        }
+        if t.unlisted > 0 {
+            rows.append(ToDo(symbol: "tag", title: String(localized: "\(t.unlisted) not listed yet")) { router.openStock(filter: .unlisted) })
+        }
+        if t.stale > 0 {
+            rows.append(ToDo(symbol: "clock", title: String(localized: "\(t.stale) over \(Finance.staleDays) days in stock")) { router.openStock(filter: .stale) })
+        }
+        return rows
+    }
+
+    @ViewBuilder
+    private var toDo: some View {
+        let rows = toDoRows
+        ListHeading(title: "To do")
+        if rows.isEmpty {
+            Card { Verdict(text: "Nothing is waiting for you", positive: true) }
+        } else {
+            Card(padding: .list) {
+                ForEach(rows) { row in
+                    RowButton(first: row.id == rows.first?.id, padded: false, action: row.open) {
+                        ListRow(title: row.title, sub: row.sub,
+                                mark: LeadMark(glyph: .symbol(row.symbol), tint: Organic.n200, ink: Organic.n700), chevron: true)
+                    }
+                }
+            }
+        }
+    }
+
     // MARK: - Cards this round
 
     /// "To pay on cards in October": one figure, the verdict per account and
     /// the move that keeps a short account from failing. No row per card:
-    /// Wallet › Cards and plans lists them, one tap away.
+    /// Money › Cards lists them, one tap away.
     private var cardsCard: some View {
         let debits = store.cardDebits
         let moves = store.cardMoves
-        let months = Set(debits.map { Calendar.current.component(.month, from: $0.date) })
+        let months = Set(debits.map { Calendar.book.component(.month, from: $0.date) })
         let heading: String = months.count == 1 && debits.first != nil
-            ? String(localized: "To pay on cards in \(debits[0].date.formatted(.dateTime.month(.wide)))")
+            ? String(localized: "To pay on cards in \(debits[0].date.monthInSentence())")
             : String(localized: "To pay on cards by \(dayMonth(store.cardsHorizon))")
         return Card {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(verbatim: heading).font(Organic.captionStrong).foregroundStyle(Organic.n600)
                     Spacer()
-                    Button { router.open(.wallet) } label: {
-                        Text("\(store.data.cards.count) cards ›").font(Organic.value).foregroundStyle(Organic.accent)
+                    Button { router.openMoney(part: .cards) } label: {
+                        link("^[\(store.data.cards.count) card](inflect: true) ›")
                     }
                     .buttonStyle(.plain)
                 }
-                // statValue, not hero: "You have" above is the one number Home is
-                // about, and two heroes in a row read as two answers.
+                // statValue, not hero: the profit is the one number Home is
+                // about, and two heroes on a screen read as two answers.
                 Text(verbatim: shown(store.cardDebitsTotal))
                     .font(Organic.statValue).lineLimit(1).minimumScaleFactor(0.6)
                     .privacySensitive()
                 if !debits.isEmpty {
                     let left = store.leftAfterCards
-                    // Hidden with the total: it is the total less a figure on screen.
-                    LineRow(label: "Left once they are paid", value: shown(left),
+                    LineRow(label: "Cash left once they are paid", value: shown(left),
                             tone: left < 0 ? .negative : .neutral)
                 }
                 switch store.cardRound {
                 case .accountShort(let s, let move):
-                    Verdict(text: "\(whose(s.account)) is \(store.format(s.shortBy)) short on \(short(s.date))", positive: false)
+                    Verdict(text: "\(whose(s.account)) is \(shown(s.shortBy)) short on \(short(s.date))", positive: false)
                     if move == nil {
                         Text("No other account has that much to spare before then.")
                             .font(Organic.caption).foregroundStyle(Organic.n600)
                     }
                 case .householdShort(let amount, let from):
-                    Verdict(text: "Short \(store.format(amount)) by \(short(from))", positive: false)
+                    // Measured from the safety reserve (decision #45), so the
+                    // verdict says so: short while the bank still shows money.
+                    if store.data.safetyBuffer > 0 {
+                        Verdict(text: "Short \(shown(amount)) by \(short(from)), keeping the \(shown(store.data.safetyBuffer)) safety reserve", positive: false)
+                    } else {
+                        Verdict(text: "Short \(shown(amount)) by \(short(from))", positive: false)
+                    }
                 case .covered:
                     if !debits.isEmpty { Verdict(text: "Every account can pay its cards") }
                 }
@@ -139,7 +261,7 @@ struct HomeView: View {
             }
             ForEach(moves) { m in
                 Button { move = m } label: {
-                    Banner(text: "Move \(store.format(m.amount)) from \(m.from) to \(m.to)", action: "Move ›",
+                    Banner(text: "Move \(shown(m.amount)) from \(whose(m.from)) to \(whose(m.to))", action: "Move ›",
                            symbol: "arrow.left.arrow.right", tone: .accent,
                            detail: m.isLate ? lateLine(m) : "By \(short(m.deadline)), \(before(m))")
                 }
@@ -157,29 +279,28 @@ struct HomeView: View {
         return String(localized: "\(owner.name)’s \(account)")
     }
 
-    // MARK: - You have
+    // MARK: - Money you have
 
-    /// What you have, from the sources picked in Settings, each on a line.
-    /// Nothing owed is taken off here: the cards due come next, in their own
-    /// card, with what is left once they are paid (decision #36).
+    /// Accounts and marketplace balances, each on a line. Nothing owed is
+    /// taken off here: the cards due are the card above, with what is left
+    /// once they are paid (decision #36).
     private var haveCard: some View {
         let h = store.holdings
+        let waiting = store.awaitingPayout
         return Card {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 0) {
-                    Text("You have").font(Organic.captionStrong).foregroundStyle(Organic.n600)
+                    Text("Money you have").font(Organic.captionStrong).foregroundStyle(Organic.n600)
                     HideFiguresButton(hidden: $hideAmounts).padding(.leading, -8)
                     Spacer()
-                    Button { router.open(.wallet) } label: {
-                        Text("Wallet ›").font(Organic.value).foregroundStyle(Organic.accent)
-                    }
-                    .buttonStyle(.plain)
+                    Button { router.openMoney(part: .accounts) } label: { link("Money ›") }
+                        .buttonStyle(.plain)
                 }
                 // The figure itself is the bigger target: a thumb reaches for
                 // the number to cover it, not for the small eye beside the label.
                 Button { hideAmounts.toggle() } label: {
                     Text(verbatim: shown(h.total))
-                        .font(Organic.hero).lineLimit(1).minimumScaleFactor(0.6)
+                        .font(Organic.statValue).lineLimit(1).minimumScaleFactor(0.6)
                         .foregroundStyle(Organic.text)
                         .privacySensitive()
                 }
@@ -187,131 +308,114 @@ struct HomeView: View {
                 .accessibilityHint(hideAmounts ? Text("Shows the amounts") : Text("Hides the amounts"))
             }
             if h.parts.isEmpty {
-                EmptyNote("Nothing counted yet. Settings › What Home counts says which places add up here.")
+                EmptyNote("Nothing yet. Add an account under Money.")
             } else {
                 VStack(spacing: 0) {
-                    if haveParts {
-                        ForEach(h.parts, id: \.source) { part in
-                            LineRow(label: Self.name(part.source), value: shown(part.amount))
-                        }
-                        .privacySensitive()
+                    ForEach(h.parts, id: \.source) { part in
+                        LineRow(label: name(part.source), value: shown(part.amount))
                     }
-                    Button { withAnimation(.easeOut(duration: 0.2)) { haveParts.toggle() } } label: {
-                        HStack {
-                            if haveParts {
-                                LinkLabel("Show less", chevron: false)
-                            } else {
-                                LinkLabel("What it is made of")
-                            }
-                            Spacer()
-                            if !haveParts {
-                                Text("^[\(h.parts.count) place](inflect: true)").font(Organic.caption).foregroundStyle(Organic.n600)
-                            }
-                        }
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
                 }
+                .privacySensitive()
+            }
+            if waiting != 0 {
+                Hairline().padding(.vertical, Organic.Space.xs)
+                LineRow(label: "Waiting to be paid", value: shown(waiting), tone: .quiet).privacySensitive()
+                HelpText("Not in the total until the marketplace pays.")
             }
         }
+    }
+
+    // MARK: - Stock
+
+    private var stockCard: some View {
+        let s = store.stockSummary
+        return Button { router.openStock() } label: {
+            Card {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Stock").font(Organic.captionStrong).foregroundStyle(Organic.n600)
+                    Spacer()
+                    link("^[\(s.units) thing](inflect: true) ›")
+                }
+                if s.units == 0 {
+                    EmptyNote("Nothing in stock. The + button adds what you buy.")
+                } else {
+                    HStack(alignment: .top, spacing: Organic.Space.l) {
+                        Metric(label: "Cost", value: shown(s.cost), large: true)
+                        Metric(label: "Would bring", value: shown(s.wouldBring), large: true)
+                    }
+                    .privacySensitive()
+                    .padding(.top, Organic.Space.s)
+                    HelpText("After fees and postage, at the prices you expect.")
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).foregroundStyle(Organic.text)
     }
 
     /// A figure as Home prints it: dots while the amounts are hidden, so the
     /// layout does not jump and nothing can be read off the screen.
+    /// Every amount on Home goes through here, the verdicts and the move
+    /// included: one readable figure defeats the button.
     private func shown(_ yen: Int) -> String {
         hideAmounts ? "••••••" : store.format(yen)
     }
+    /// The same with its sign, for a result or a change.
+    private func shownSigned(_ yen: Int) -> String {
+        hideAmounts ? "••••••" : store.signed(yen)
+    }
 
-    static func name(_ source: Finance.HoldingSource) -> LocalizedStringKey {
+    private func name(_ source: Finance.HoldingSource) -> LocalizedStringKey {
         switch source {
         case .accounts: return "Bank and cash"
         case .marketplace: return "Marketplace balances"
-        case .gold: return "Gold"
-        case .crypto: return "Crypto"
-        case .funds: return "Funds (NISA, iDeCo)"
-        case .points: return "Points you can spend anywhere"
-        case .lent: return "Lent, owed back in yen"
         }
     }
 
-    // MARK: - Capture
+    // MARK: - Start here
 
-    private var captureRow: some View {
-        HStack(spacing: Organic.Space.m) {
-            captureButton("Scan receipt", symbol: "doc.text.viewfinder", primary: true) { router.capture = .scan }
-            captureButton("Add a spend", symbol: "pencil") { router.capture = .type }
-            captureButton("Add a belonging", symbol: "shippingbox") { addingItem = true }
-        }
-    }
-
-    private func captureButton(_ title: LocalizedStringKey, symbol: String, primary: Bool = false,
-                               action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 6) {
-                Image(systemName: symbol).font(.title3)
-                Text(title).font(Organic.valueStrong).lineLimit(1).minimumScaleFactor(0.8)
-            }
-            .frame(maxWidth: .infinity, minHeight: 76)
-            .background(primary ? Organic.accentFill : Organic.n100,
-                        in: RoundedRectangle(cornerRadius: Organic.rInner, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Organic.rInner, style: .continuous)
-                .stroke(primary ? .clear : Organic.n300, lineWidth: Organic.stroke))
-            .foregroundStyle(primary ? .white : Organic.text)
-        }
-        .buttonStyle(.plain)
-    }
-
-    // MARK: - Tiles
-
-    private var tiles: some View {
-        let profit = store.profitThisMonth
-        let resale = store.resale
-        return TileGrid {
-            Button { router.openProfit() } label: {
-                Tile(label: "Profit this month", value: store.signed(profit.result.total),
-                     sub: String(localized: "\(profit.sold) sold · points included"),
-                     valueColor: profit.result.total < 0 ? Organic.a700 : Organic.s700)
-            }
-            .buttonStyle(.plain)
-            Button { router.open(.belongings) } label: {
-                Tile(label: "Things to sell", value: store.format(resale.liquidation),
-                     sub: String(localized: "\(resale.unsoldCount) things · would bring now"))
-            }
-            .buttonStyle(.plain)
-            Button { router.open(.wallet) } label: {
-                if let c = store.netWorthThisYear {
-                    Tile(label: "Net worth", value: store.format(store.netWorth.total),
-                         sub: String(localized: "\(store.signed(c.change)) since January"),
-                         subColor: c.change < 0 ? Organic.a700 : Organic.s700)
-                } else {
-                    Tile(label: "Net worth", value: store.format(store.netWorth.total),
-                         sub: String(localized: "Assets less everything owed"))
+    /// The first steps, in the order they need each other: what pays, where it
+    /// sells, then the things. A step taken shows a tick.
+    private var startCard: some View {
+        let hasAccount = !store.data.wallets.isEmpty || !store.data.cards.isEmpty
+        return Card {
+            Text("Start here").font(Organic.title)
+            VStack(spacing: 0) {
+                RowButton(first: true, padded: false, action: { router.openMoney(part: .accounts) }) {
+                    step(1, String(localized: "Add an account or a card"),
+                         String(localized: "What you buy with, and where the sales arrive"), done: hasAccount)
+                }
+                NavigationLink {
+                    SettingsConfigPage(page: .selling)
+                        .navigationTitle(SettingsPage.selling.title)
+                        .navigationBarTitleDisplayMode(.inline)
+                } label: {
+                    step(2, String(localized: "Add a place you sell"),
+                         String(localized: "With the fee it takes, so each profit is right"), done: !store.data.channels.isEmpty)
+                        .overlay(alignment: .top) { Hairline() }
+                }
+                .buttonStyle(.plain).foregroundStyle(Organic.text)
+                RowButton(padded: false, action: { router.add = .buy }) {
+                    step(3, String(localized: "Add what you bought"),
+                         String(localized: "The + button does this from any tab"), done: false)
+                }
+                RowButton(padded: false, action: { importing = true }) {
+                    ListRow(title: String(localized: "Or import a list"),
+                            sub: String(localized: "Paste the sheet you keep now"),
+                            mark: LeadMark(glyph: .symbol("square.and.arrow.down"), tint: Organic.n200, ink: Organic.n700), chevron: true)
                 }
             }
-            .buttonStyle(.plain)
-            Button { router.open(.wallet) } label: {
-                Tile(label: "Points", value: store.format(store.spendablePoints),
-                     sub: store.shopPoints > 0 ? String(localized: "usable anywhere · \(store.shopPoints.formatted()) pt tied to a shop")
-                                               : String(localized: "usable anywhere"))
+            if store.isEmptyBook {
+                HelpText("Settings can load a sample book if you would rather look around first.")
             }
-            .buttonStyle(.plain)
         }
     }
 
-    private var startCard: some View {
-        Card {
-            Text("Start here").font(Organic.title)
-            Text("""
-                 1. Wallet — add the bank accounts and cash you hold, the cards you buy on, and what lands or leaves every month.
-                 2. Scan a receipt or type a spend; Mochi remembers shops and places from then on.
-                 3. Belongings — add the things you own and what they would sell for, to see what they really cost you.
-                 """)
-                .font(Organic.value).foregroundStyle(Organic.n700).padding(.top, 6)
-            Button { router.open(.wallet) } label: { Text("Open Wallet").font(Organic.valueStrong).foregroundStyle(Organic.accent) }
-                .padding(.top, 8)
-            Text("Settings can load a sample book if you would rather look around first.")
-                .font(Organic.caption).foregroundStyle(Organic.n600).padding(.top, 4)
-        }
+    private func step(_ number: Int, _ title: String, _ sub: String, done: Bool) -> some View {
+        ListRow(title: title, sub: sub,
+                mark: done ? LeadMark(glyph: .symbol("checkmark"), tint: Organic.s100, ink: Organic.s700)
+                           : LeadMark(glyph: .initials("\(number)"), tint: Organic.n200, ink: Organic.n700),
+                chevron: true)
+            .accessibilityValue(done ? Text("Done") : Text(verbatim: ""))
     }
 }

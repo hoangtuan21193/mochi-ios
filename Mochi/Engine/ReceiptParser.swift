@@ -24,6 +24,11 @@ struct ReceiptDraft: Equatable {
         get { exactTotal.map { Int($0.rounded()) } }
         set { exactTotal = newValue.map(Double.init) }
     }
+    /// How the total was found: 3 by a grand-total word (総合計), 2 by a
+    /// total word (合計), 1 by a column head (thành tiền), 0 with no word at
+    /// all (a figure on its own line, or the one price on the slip). The live
+    /// camera keeps a total found by a word over a later frame's guess.
+    var totalStrength = 0
     var date: Date? = nil
     /// 適格請求書発行事業者登録番号: T and thirteen digits. The same shop has the
     /// same number on every receipt, so it identifies the shop better than
@@ -73,7 +78,10 @@ extension ReceiptDraft {
         func pick<T>(_ mine: T?, _ theirs: T?) -> T? { preferringOther ? (theirs ?? mine) : (mine ?? theirs) }
         var d = self
         d.merchant = pick(merchant.isEmpty ? nil : merchant, other.merchant.isEmpty ? nil : other.merchant) ?? ""
-        d.exactTotal = pick(exactTotal, other.exactTotal)
+        // The total and how it was found travel together.
+        let theirTotal = preferringOther ? other.exactTotal != nil : exactTotal == nil
+        d.exactTotal = theirTotal ? other.exactTotal : exactTotal
+        d.totalStrength = theirTotal ? other.totalStrength : totalStrength
         d.date = pick(date, other.date)
         d.registration = pick(registration, other.registration)
         d.phone = pick(phone, other.phone)
@@ -83,6 +91,23 @@ extension ReceiptDraft {
         d.lines = pick(lines.isEmpty ? nil : lines, other.lines.isEmpty ? nil : other.lines) ?? []
         d.japanese = japanese || other.japanese
         d.currency = pick(currency, other.currency)
+        return d
+    }
+
+    /// The live camera's next frame laid over what the tray holds. A frame
+    /// is often a part of the paper: one that shows only a line or two would
+    /// otherwise put that line's price in as the total (the one price on the
+    /// slip) and the line in place of the list, and what the tray shows when
+    /// the shutter is pressed is what is saved (decision #34). So a total
+    /// found no better than the one held does not replace it, and the longer
+    /// list of lines stays.
+    func updated(byFrame frame: ReceiptDraft) -> ReceiptDraft {
+        var d = filled(from: frame, preferringOther: true)
+        if let mine = exactTotal, frame.exactTotal != nil, frame.totalStrength < totalStrength {
+            d.exactTotal = mine
+            d.totalStrength = totalStrength
+        }
+        if lines.count > frame.lines.count { d.lines = lines }
         return d
     }
 
@@ -97,7 +122,7 @@ extension ReceiptDraft {
             .first { k in Array(lines.suffix(k)) == Array(other.lines.prefix(k)) } ?? 0
         d.lines = lines + other.lines.dropFirst(overlap)
         // The total is the foot's, which is the lower part's when both read one.
-        if let t = other.exactTotal { d.exactTotal = t }
+        if let t = other.exactTotal { d.exactTotal = t; d.totalStrength = other.totalStrength }
         return d
     }
 
@@ -158,7 +183,7 @@ struct ReceiptWords {
 
 enum ReceiptParser {
 
-    static func parse(_ raw: [String], calendar: Calendar = .current) -> ReceiptDraft {
+    static func parse(_ raw: [String], calendar: Calendar = .book) -> ReceiptDraft {
         let lines = raw.map(normalise).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
         var d = ReceiptDraft()
         // OCR drops the T now and then; beside 登録番号 the thirteen digits are enough.
@@ -166,7 +191,9 @@ enum ReceiptParser {
         d.phone = firstMatch(#"(?:TEL|Tel|tel|電話|ĐT|Đt|Phone|phone|Hotline)[:：.\s]*(\+?[0-9]{2,4}[- ][0-9]{2,4}[- ][0-9]{3,4})"#, in: lines)
         d.cardLast4 = firstMatch(cardPattern, in: lines)
         d.date = date(in: lines, calendar: calendar)
-        d.exactTotal = total(in: lines)
+        let found = totalReading(in: lines)
+        d.exactTotal = found?.value
+        d.totalStrength = found?.strength ?? 0
         d.payment = payment(in: lines)
         d.merchant = merchant(in: lines)
         d.address = address(in: lines)
@@ -180,7 +207,7 @@ enum ReceiptParser {
     /// registration number, the date, the total and the card. The camera
     /// outlines these, so what it says it read can be checked against the
     /// paper. Indexes are into `raw` as given.
-    static func linesUsed(_ raw: [String], for draft: ReceiptDraft, calendar: Calendar = .current) -> Set<Int> {
+    static func linesUsed(_ raw: [String], for draft: ReceiptDraft, calendar: Calendar = .book) -> Set<Int> {
         var used = Set<Int>()
         let lines = raw.map(normalise)
         func mark(_ test: (String) -> Bool) {
@@ -233,8 +260,13 @@ enum ReceiptParser {
                 .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
             out.append(contentsOf: folded.unicodeScalars)
         }
-        return String(out)
+        // Vision spaces kanji and kana apart ("合 計", "小　計", "お 釣"); a
+        // word is matched with the gap closed. Only between two of them, so
+        // Latin words keep their boundaries.
+        return String(out).replacingOccurrences(of: cjkGap, with: "", options: .regularExpression)
     }
+
+    private static let cjkGap = #"(?<=[\x{3001}-\x{9FFF}\x{F900}-\x{FFEF}])[ \t]+(?=[\x{3001}-\x{9FFF}\x{F900}-\x{FFEF}])"#
 
     // MARK: - Amounts
 
@@ -336,13 +368,22 @@ enum ReceiptParser {
     static func totalScore(_ line: String) -> Int {
         let f = fold(line)
         if strongTotal.found(in: f) { return 3 }
-        guard !notTotal.found(in: f) else { return 0 }
-        if plainTotal.found(in: f) { return 2 }
-        if weakTotal.found(in: f) { return 1 }
+        // 合計(税込), お買上計(税込): "tax included" beside a total word is
+        // what the total is, not a tax line. 消費税 and 内税 still say tax.
+        let bare = taxIncluded.reduce(f) { $0.replacingOccurrences(of: $1, with: " ") }
+        guard !notTotal.found(in: bare) else { return 0 }
+        if plainTotal.found(in: bare) { return 2 }
+        if weakTotal.found(in: bare) { return 1 }
         return 0
     }
 
-    static func total(in lines: [String]) -> Double? {
+    /// Ways a receipt says the figure includes tax, on the folded line.
+    private static let taxIncluded = ["(税込)", "（税込）", "税込み", "税込", "incl. tax", "incl.tax", "incl tax", "tax incl.", "tax included", "including tax"]
+
+    static func total(in lines: [String]) -> Double? { totalReading(in: lines)?.value }
+
+    /// The total and how it was found (`ReceiptDraft.totalStrength`).
+    static func totalReading(in lines: [String]) -> (value: Double, strength: Int)? {
         var best: (score: Int, value: Double)?
         for (i, line) in lines.enumerated() {
             let score = totalScore(line)
@@ -354,15 +395,15 @@ enum ReceiptParser {
             // total below the lines, and a stronger word only once.
             if let value, value > 0, score >= (best?.score ?? 0) { best = (score, value) }
         }
-        if let best { return best.value }
+        if let best { return (best.value, best.score) }
         // No word to go by. A figure on a line of its own is a total (a
         // 領収書, a till that prints only the sum); so is the one figure on
         // a slip with one. Otherwise there is none — the dearest line is not
         // the total of a receipt whose foot is out of the picture.
         let candidates = lines.filter { !handedOver.found(in: fold($0)) }
-        if let bare = candidates.filter(isBareAmount).compactMap(trailingFigure).filter({ $0 > 0 }).max() { return bare }
+        if let bare = candidates.filter(isBareAmount).compactMap(trailingFigure).filter({ $0 > 0 }).max() { return (bare, 0) }
         let priced = candidates.compactMap(trailingFigure).filter { $0 > 0 }
-        return priced.count == 1 ? priced[0] : nil
+        return priced.count == 1 ? (priced[0], 0) : nil
     }
 
     private static let handedOver = ReceiptWords(["お預", "お釣", "釣銭", "現金", "cash", "change", "tien mat", "tien thua", "khach dua"])
@@ -552,6 +593,17 @@ enum ReceiptParser {
         return nil
     }
 
+    /// A line of the shop's address, which ends in a block number
+    /// ("西新宿1-1- 1") that reads like a price: the postcode, a prefecture
+    /// and its city, or a figure joined by a hyphen to the number before it.
+    /// A price is never printed that way; a discount's minus has no digit
+    /// before it ("値引 -100").
+    static func isAddress(_ line: String) -> Bool {
+        let t = line.trimmingCharacters(in: .whitespaces)
+        if t.hasPrefix("〒") || address(in: [t]) != nil { return true }
+        return t.range(of: #"\d\s*[-‐－ー−]\s*\d+\s*$"#, options: .regularExpression) != nil
+    }
+
     // MARK: - Lines bought
 
     private static let notItem = ReceiptWords(["合計", "小計", "税", "お預", "お釣", "釣銭", "現金", "点数", "対象", "クレジット", "visa", "カード", "paypay",
@@ -569,7 +621,8 @@ enum ReceiptParser {
             let f = fold(line)
             guard !notItem.found(in: f), let price = trailingAmount(line),
                   groups(#"(\d{1,2}):(\d{2})"#, in: line) == nil,
-                  date(in: [line], calendar: .current) == nil else { continue }
+                  date(in: [line], calendar: .current) == nil,
+                  !isAddress(line) else { continue }
             var name = line.replacingOccurrences(of: amountPattern, with: "", options: .regularExpression)
             // A unit price left at the end of the name (a figure with
             // separators, or three digits or more), then the quantity before

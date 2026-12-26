@@ -17,6 +17,25 @@ struct Chip: View {
             .foregroundStyle(selected ? Organic.bg : Organic.text)
             .clipShape(Capsule())
             .overlay(Capsule().stroke(selected ? .clear : Organic.n400, lineWidth: Organic.stroke))
+            // Drawn 34 high, tapped 44 high: the extra is hit area only, so
+            // rows of chips keep their spacing.
+            .padding(.vertical, (Organic.minTap - 34) / 2)
+            .contentShape(Rectangle())
+            .padding(.vertical, -(Organic.minTap - 34) / 2)
+            // The fill is the only sign of the choice; VoiceOver needs it said.
+            .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// A chevron that steps a period: drawn in a 32-pt square so the title
+/// keeps its place, answering a 44-pt tap.
+private struct StepChevron: View {
+    let symbol: String
+    var body: some View {
+        Image(systemName: symbol)
+            .frame(width: Organic.minTap, height: Organic.minTap)
+            .contentShape(Rectangle())
+            .padding(-(Organic.minTap - 32) / 2)
     }
 }
 
@@ -85,6 +104,55 @@ struct ChipPicker: View {
     private var hasLabel: Bool { label != "" }
 }
 
+/// A `ChipPicker` that steps aside when there is nothing to choose (rule 8):
+/// with one option it states it — "To  SMBC" — and picks it, so the form
+/// still says where the money goes without a chip that cannot be un-chosen.
+/// With none it draws nothing; the caller says why elsewhere. For a choice
+/// whose options come from the book (wallets, channels), where one is common.
+struct ChoiceOrText: View {
+    var label: LocalizedStringKey = ""
+    let options: [String]
+    let selection: String
+    var accentOptions: Set<String> = []
+    let onPick: (String) -> Void
+
+    var body: some View {
+        if options.count == 1, let only = options.first {
+            HStack(alignment: .firstTextBaseline) {
+                if label != "" { FieldLabel(label); Spacer() }
+                Text(verbatim: only).font(Organic.rowValue).foregroundStyle(Organic.text)
+                if label == "" { Spacer() }
+            }
+            .onAppear { if selection != only { onPick(only) } }
+            .onChange(of: only) { _, now in if selection != now { onPick(now) } }
+        } else if options.count > 1 {
+            ChipPicker(label: label, options: options, selection: selection,
+                       accentOptions: accentOptions, onPick: onPick)
+        }
+    }
+}
+
+/// The account a card's statements or a plan's debits are paid from, where
+/// none is a real answer: nothing then waits to be confirmed on the due day.
+/// With several accounts it is chips. With one, a lone chip could not be
+/// un-chosen and `ChoiceOrText` would pick it unasked and start the
+/// schedule, so it is a switch naming the account (rule 8). None: nothing.
+struct PaidFromPicker: View {
+    let options: [String]
+    @Binding var selection: String
+
+    var body: some View {
+        if options.count == 1, let only = options.first {
+            Toggle(isOn: Binding(get: { selection == only }, set: { selection = $0 ? only : "" })) {
+                Text("Paid from \(only)")
+            }
+            .font(Organic.body).tint(Organic.accent2)
+        } else if options.count > 1 {
+            ChipPicker(label: "Paid from", options: options, selection: selection) { selection = $0 }
+        }
+    }
+}
+
 /// A two-state chip that reads as a switch: "Cash / Point", "Records only /
 /// Add to card debt". Always drawn selected, in the colour of its state.
 struct ToggleChip: View {
@@ -106,7 +174,8 @@ struct DropdownPill<Items: View>: View {
     @ViewBuilder var items: () -> Items
     var body: some View {
         Menu {
-            items()
+            // As `MenuField` does: a menu over the keyboard hides its last rows.
+            Group { items() }.onAppear { KeyboardDismiss.now() }
         } label: {
             HStack(spacing: Organic.Space.s) {
                 value.font(Organic.rowValue).lineLimit(1)
@@ -136,7 +205,7 @@ struct DropdownRow<Items: View>: View {
     }
 }
 
-/// A switch with what it covers under its name: "Belongings · book 459 →
+/// A switch with what it covers under its name: "Stock and sales · book 459 →
 /// file 644". For a list of parts to take or leave, one per row inside a
 /// `Card(padding: .list)` with a `Hairline` between. Off and greyed when
 /// there is nothing to switch (`enabled: false`), the reason in `detail`.
@@ -191,7 +260,7 @@ struct MonthPicker: View {
     var ahead = 1
 
     private var years: [Int] {
-        let now = Calendar.current.component(.year, from: .now)
+        let now = Calendar.book.component(.year, from: .now)
         return Array((now - back)...(now + ahead)).reversed()
     }
 
@@ -208,7 +277,7 @@ struct MonthPicker: View {
     }
 
     static func name(_ month: Int) -> String {
-        let names = Calendar.current.shortMonthSymbols
+        let names = Calendar.book.shortMonthSymbols
         return names.indices.contains(month - 1) ? names[month - 1] : "—"
     }
 
@@ -220,8 +289,8 @@ struct MonthPicker: View {
 
 // MARK: - Redesign selection
 
-/// Two or three views of one screen: List | Spending, Budget | Goals |
-/// Subscriptions. Tabs, not chips: exactly one is always showing.
+/// The parts of one screen: Profit | Expenses, Accounts | Transactions |
+/// Cards | Fixed costs. Tabs, not chips: exactly one is always showing.
 struct SegmentedTabs<T: Hashable>: View {
     let options: [T]
     @Binding var selection: T
@@ -233,17 +302,33 @@ struct SegmentedTabs<T: Hashable>: View {
     var detail: ((T) -> String)? = nil
     let label: (T) -> LocalizedStringKey
     var body: some View {
-        HStack(spacing: 0) {
+        // Words that do not fit (a large text size, "Chi phí cố định") slide
+        // rather than break in the middle.
+        ViewThatFits(in: .horizontal) {
+            segments
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal) { segments }
+                    .scrollIndicators(.hidden)
+                    .onAppear { proxy.scrollTo(selection) }
+                    .onChange(of: selection) { _, now in withAnimation { proxy.scrollTo(now) } }
+            }
+        }
+        .padding(compact ? 2 : 3)
+        .background(Organic.surface, in: RoundedRectangle(cornerRadius: compact ? 8 : Organic.rSmall, style: .continuous))
+    }
+
+    private var segments: some View {
+        SegmentRow(fills: !compact) {
             ForEach(options, id: \.self) { o in
                 Button { selection = o } label: {
                     VStack(spacing: 1) {
-                        Text(label(o))
+                        Text(label(o)).lineLimit(1)
                         if let detail { Text(verbatim: detail(o)).font(Organic.meta).foregroundStyle(Organic.n600) }
                     }
                         .padding(.vertical, detail == nil ? 0 : 6)
                         .font(compact ? (selection == o ? Organic.captionStrong : Organic.caption)
                                       : (selection == o ? Organic.valueStrong : Organic.value))
-                        .padding(.horizontal, compact ? 10 : 0)
+                        .padding(.horizontal, compact ? 10 : 6)
                         .frame(maxWidth: compact ? nil : .infinity, minHeight: compact ? 28 : 34)
                         .background(selection == o ? Organic.raised : .clear,
                                     in: RoundedRectangle(cornerRadius: compact ? 6 : 8, style: .continuous))
@@ -252,10 +337,41 @@ struct SegmentedTabs<T: Hashable>: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selection == o ? .isSelected : [])
+                .id(o)
             }
         }
-        .padding(compact ? 2 : 3)
-        .background(Organic.surface, in: RoundedRectangle(cornerRadius: compact ? 8 : Organic.rSmall, style: .continuous))
+    }
+}
+
+/// Segments in a row: as wide as each other while every word fits that way,
+/// else each as wide as its own word with the rest shared out. Equal shares
+/// alone gave "Cards" the room "Transactions" needed.
+private struct SegmentRow: Layout {
+    /// Takes the width offered; false is as wide as the words.
+    let fills: Bool
+
+    private func ideals(_ subviews: Subviews) -> [CGSize] { subviews.map { $0.sizeThatFits(.unspecified) } }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let all = ideals(subviews)
+        let need = all.reduce(0) { $0 + $1.width }
+        let height = all.map(\.height).max() ?? 0
+        guard fills, let offered = proposal.width, offered.isFinite else { return CGSize(width: need, height: height) }
+        return CGSize(width: max(need, offered), height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let widths = ideals(subviews).map(\.width)
+        guard let widest = widths.max() else { return }
+        let count = CGFloat(widths.count)
+        let equal = fills && widest * count <= bounds.width
+        let spare = fills ? max(0, bounds.width - widths.reduce(0, +)) / count : 0
+        var x = bounds.minX
+        for (view, own) in zip(subviews, widths) {
+            let width = equal ? bounds.width / count : own + spare
+            view.place(at: CGPoint(x: x, y: bounds.minY), proposal: ProposedViewSize(width: width, height: bounds.height))
+            x += width
+        }
     }
 }
 
@@ -264,14 +380,18 @@ struct SegmentedTabs<T: Hashable>: View {
 /// what was spent cannot be looked at ahead.
 struct PeriodStepper: View {
     let title: String
-    let back: () -> Void
+    /// nil where there is nothing earlier to show (an account's page before
+    /// the book kept transactions): the arrow is greyed, as `forward`'s is.
+    let back: (() -> Void)?
     var forward: (() -> Void)?
     var body: some View {
         HStack(spacing: 2) {
-            Button(action: back) { Image(systemName: "chevron.left").frame(width: 32, height: 32) }
+            Button { back?() } label: { StepChevron(symbol: "chevron.left") }
+                .disabled(back == nil)
+                .foregroundStyle(back == nil ? Organic.n500 : Organic.text)
                 .accessibilityLabel("Earlier")
             Text(verbatim: title).font(Organic.title).lineLimit(1).fixedSize()
-            Button { forward?() } label: { Image(systemName: "chevron.right").frame(width: 32, height: 32) }
+            Button { forward?() } label: { StepChevron(symbol: "chevron.right") }
                 .disabled(forward == nil)
                 .foregroundStyle(forward == nil ? Organic.n500 : Organic.text)
                 .accessibilityLabel("Later")
@@ -317,11 +437,11 @@ struct MonthStepper: View {
     /// about the month (Recurring); otherwise they hug the month.
     var spread = false
     var body: some View {
-        let cal = Calendar.current
+        let cal = Calendar.book
         let atNow = cal.isDate(month, equalTo: .now, toGranularity: .month)
         HStack(spacing: 2) {
             Button { month = cal.date(byAdding: .month, value: -1, to: month)! } label: {
-                Image(systemName: "chevron.left").frame(width: 32, height: 32)
+                StepChevron(symbol: "chevron.left")
             }
             .accessibilityLabel("Previous month")
             if spread { Spacer() }
@@ -329,7 +449,7 @@ struct MonthStepper: View {
                 .font(Organic.title).lineLimit(1).fixedSize()
             if spread { Spacer() }
             Button { month = cal.date(byAdding: .month, value: 1, to: month)! } label: {
-                Image(systemName: "chevron.right").frame(width: 32, height: 32)
+                StepChevron(symbol: "chevron.right")
             }
             .disabled(atNow && !allowsFuture)
             // The plain style keeps the row's ink on a disabled button, so the
@@ -352,6 +472,7 @@ struct FilterChips<T: Hashable>: View {
             HStack(spacing: Organic.Space.m) {
                 ForEach(options, id: \.self) { o in
                     Button { selection = o } label: { Chip(label: label(o), selected: selection == o) }
+                        .accessibilityAddTraits(selection == o ? .isSelected : [])
                         .buttonStyle(.plain)
                 }
             }
@@ -366,17 +487,26 @@ struct CalendarMonth: View {
     let month: Date
     /// Dot colours per day of the month.
     let marks: [Int: [Color]]
-    /// A short figure under a day ("+452k").
+    /// A short figure under a day ("+¥452K").
     var labels: [Int: String] = [:]
+    /// What each day comes to, in less out, said in place of `labels` where
+    /// a cell is `Organic.calendarAmountsFrom` wide or more ("−¥12K"): on a
+    /// wide screen the heavy days read without a tap. Narrower, the dots.
+    var net: [Int: Int] = [:]
+    var short: (Int) -> String = { "\($0)" }
     @Binding var selected: Int?
+    @State private var width: CGFloat?
 
     var body: some View {
-        let cal = Calendar.current
+        let cal = Calendar.book
         let start = cal.dateInterval(of: .month, for: month)!.start
         let days = cal.range(of: .day, in: .month, for: month)!.count
         // Monday = 0.
         let lead = (cal.component(.weekday, from: start) + 5) % 7
         let today = cal.isDate(.now, equalTo: month, toGranularity: .month) ? cal.component(.day, from: .now) : nil
+        // Days gone by are grey, so what is still to come stands out: every
+        // day of an earlier month, the days before today in this one.
+        let pastUntil = start < cal.dateInterval(of: .month, for: .now)!.start ? days + 1 : (today ?? 0)
         let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 7)
         LazyVGrid(columns: columns, spacing: 4) {
             // One list of cells with one id each: header, blank and day
@@ -390,16 +520,22 @@ struct CalendarMonth: View {
                 case .blank:
                     Color.clear.frame(height: 48)
                 case .day(let day):
-                    dayCell(day, today: today)
+                    dayCell(day, today: today, past: day < pastUntil)
                 }
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    private var saysAmounts: Bool {
+        (width ?? 0) / 7 >= (sizeClass == .regular ? Organic.calendarAmountsFromRegular : Organic.calendarAmountsFrom)
     }
 
     private enum Cell: Hashable { case header(Int), blank(Int), day(Int) }
 
     private static var weekdays: [String] {
-        let s = Calendar.current.shortWeekdaySymbols   // Sunday first
+        let s = Calendar.book.shortWeekdaySymbols   // Sunday first
         return Array(s[1...] + s[..<1])
     }
 
@@ -407,21 +543,31 @@ struct CalendarMonth: View {
         (0..<7).map(Cell.header) + (0..<lead).map(Cell.blank) + (1...days).map(Cell.day)
     }
 
-    private func dayCell(_ day: Int, today: Int?) -> some View {
+    private func dayCell(_ day: Int, today: Int?, past: Bool) -> some View {
         Button { selected = selected == day ? nil : day } label: {
             VStack(spacing: 2) {
                 Text(verbatim: "\(day)").font(Organic.valueStrong)
                     .frame(width: 26, height: 26)
                     .background(selected == day ? Organic.n900 : .clear, in: Circle())
                     .overlay(Circle().stroke(today == day && selected != day ? Organic.text : .clear, lineWidth: 1.5))
-                    .foregroundStyle(selected == day ? Organic.bg : Organic.text)
+                    .foregroundStyle(selected == day ? Organic.bg : past ? Organic.n600 : Organic.text)
                 HStack(spacing: 2) {
                     ForEach(Array((marks[day] ?? []).prefix(3).enumerated()), id: \.offset) { _, c in
                         Circle().fill(c).frame(width: 5, height: 5)
                     }
                 }
                 .frame(height: 5)
-                Text(verbatim: labels[day] ?? " ").font(Organic.badge).foregroundStyle(Organic.s700).lineLimit(1)
+                if saysAmounts, let n = net[day] {
+                    // A figure too long for its cell falls back to the narrow one.
+                    ViewThatFits(in: .horizontal) {
+                        Text(verbatim: (n > 0 ? "+" : "") + short(n)).fixedSize()
+                            .foregroundStyle(n > 0 ? Organic.s700 : Organic.n600)
+                        Text(verbatim: labels[day] ?? " ").foregroundStyle(Organic.s700)
+                    }
+                    .font(Organic.badge).lineLimit(1)
+                } else {
+                    Text(verbatim: labels[day] ?? " ").font(Organic.badge).foregroundStyle(Organic.s700).lineLimit(1)
+                }
             }
             .frame(maxWidth: .infinity, minHeight: 48)
             .contentShape(Rectangle())

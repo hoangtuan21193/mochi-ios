@@ -56,7 +56,7 @@ enum Organic {
     /// on light, a lighter grey on dark. `n100` read darker than the track in
     /// dark mode, so the choice looked inverted.
     static let raised = Color.dynamic("FFFFFF", "3A3A40")
-    /// Information and belongings: blue.
+    /// Information and stock: blue.
     static let accent2 = Color.dynamic("2361C9", "7AA7FF")
 
     // MARK: Neutral ramp — card to ink
@@ -105,7 +105,7 @@ enum Organic {
 
     // MARK: Information and caution
 
-    /// Belongings, a place you have been, "not spending".
+    /// Listed, goods bought ("not an expense"), a place you have been.
     static let info = Color.dynamic("2361C9", "7AA7FF")
     static let infoSoft = Color.dynamic("E6EEFB", "17243D")
     /// Text on `infoSoft`: darker than `info` so a whole sentence reads.
@@ -150,6 +150,8 @@ enum Organic {
         /// The viewfinder corners and the outline round each line read.
         static let frame = Color(hex: "F0874F")
         static let trayRadius: CGFloat = 22
+        /// The tray as a column beside the picture at regular width.
+        static let trayWidth: CGFloat = 380
         static let controlSize: CGFloat = 44
         static let shutterSize: CGFloat = 72
     }
@@ -159,50 +161,90 @@ enum Organic {
     // The system face throughout: it has every kana, kanji and Vietnamese tone
     // mark, and figures that line up (`monospacedDigit`). `.font(.system(size:))`
     // is not written outside this file.
+    //
+    // Every size follows the phone's text size (Dynamic Type, decision D3):
+    // the figure below is the size at the default ("Large") and each token
+    // grows and shrinks with the text style named beside it. The app root caps
+    // it at `maxTextSize`, past which the hero figures and two-column rows no
+    // longer fit a phone; the accessibility sizes above it read as that one.
+
+    /// The largest text size the app draws at. Set once, at the root of the
+    /// app and of the share sheet.
+    static let maxTextSize = DynamicTypeSize.accessibility1
+
+    /// A system-face font of `size` at the default text size that scales like
+    /// `style`. SwiftUI has no `Font.system(size:relativeTo:)`, so the system
+    /// face is asked for by the family name UIKit gives it, and `relativeTo:`
+    /// scales it with the environment's `dynamicTypeSize` — so the cap above
+    /// applies. A made-up name was tried: it scales too, but falls back to a
+    /// face a few points narrower that ignores the weight.
+    /// `DynamicTypeTests` holds that this draws exactly what `Font.system` did.
+    static func scaled(_ size: CGFloat, _ weight: Font.Weight = .regular,
+                       relativeTo style: Font.TextStyle) -> Font {
+        Font.custom(systemFamily, size: size, relativeTo: style).weight(weight)
+    }
+    private static let systemFamily = UIFont.systemFont(ofSize: 12).familyName
 
     /// The one number a screen is about. At most one per screen.
-    static let hero = Font.system(size: 36, weight: .bold).monospacedDigit()
+    static let hero = scaled(36, .bold, relativeTo: .largeTitle).monospacedDigit()
     /// Screen titles.
-    static let screenTitle = Font.system(size: 28, weight: .bold)
+    static let screenTitle = scaled(28, .bold, relativeTo: .title)
     /// Card titles, section headers, sheet headings.
-    static let title = Font.system(size: 15, weight: .semibold)
+    static let title = scaled(15, .semibold, relativeTo: .headline)
     /// A figure in a tile.
-    static let statValue = Font.system(size: 20, weight: .semibold).monospacedDigit()
+    static let statValue = scaled(20, .semibold, relativeTo: .title3).monospacedDigit()
+    /// A glyph standing on its own at a screen's head or on a big tile
+    /// button (Home's gear, Scan receipt): the size of a tile's figure.
+    static let icon = scaled(20, relativeTo: .title3)
     /// Paragraph text, field text.
-    static let body = Font.system(size: 14, weight: .regular)
+    static let body = scaled(14, relativeTo: .body)
     /// A list row's label.
-    static let row = Font.system(size: 14, weight: .medium)
+    static let row = scaled(14, .medium, relativeTo: .body)
     /// A list row's figure; also every button label.
-    static let rowValue = Font.system(size: 14, weight: .semibold).monospacedDigit()
+    static let rowValue = scaled(14, .semibold, relativeTo: .body).monospacedDigit()
     /// Secondary figures and chip text.
-    static let value = Font.system(size: 13, weight: .regular)
-    static let valueStrong = Font.system(size: 13, weight: .semibold)
+    static let value = scaled(13, relativeTo: .subheadline)
+    static let valueStrong = scaled(13, .semibold, relativeTo: .subheadline)
     /// Help text, sublines.
-    static let caption = Font.system(size: 12, weight: .regular)
-    static let captionStrong = Font.system(size: 12, weight: .semibold)
+    static let caption = scaled(12, relativeTo: .caption)
+    static let captionStrong = scaled(12, .semibold, relativeTo: .caption)
     /// Labels over a value, notes, dates.
-    static let meta = Font.system(size: 11, weight: .regular)
-    static let metaStrong = Font.system(size: 11, weight: .semibold)
+    static let meta = scaled(11, relativeTo: .caption2)
+    static let metaStrong = scaled(11, .semibold, relativeTo: .caption2)
     /// Uppercase tags: SOLD, MAY SELL.
-    static let badge = Font.system(size: 10, weight: .bold)
+    static let badge = scaled(10, .bold, relativeTo: .caption2)
     /// Small symbols inside controls (chevrons, arrows).
-    static let glyph = Font.system(size: 10, weight: .semibold)
+    static let glyph = scaled(10, .semibold, relativeTo: .caption2)
     /// Receipt text and column examples — data that has to line up.
-    static let mono = Font.system(size: 12, design: .monospaced)
+    static let mono = scaled(12, relativeTo: .caption).monospaced()
 
-    /// UIKit twins of `body` and `title`, for the one UIKit-backed field
-    /// (`MoneyField`). Same sizes, same weights; a mismatch would show as a
-    /// field that sits a hair off its neighbours.
-    static let bodyUI = UIFont.systemFont(ofSize: 14, weight: .regular)
-    static let titleUI = UIFont.systemFont(ofSize: 15, weight: .semibold)
+    /// A UIKit font that follows the text size the same way, for the one
+    /// UIKit-backed field (`MoneyField`). It is scaled for the size SwiftUI
+    /// hands the view (`context.environment.dynamicTypeSize`, already capped),
+    /// not the phone's, so it never outgrows the SwiftUI text beside it.
+    struct UIType {
+        let base: UIFont
+        let style: UIFont.TextStyle
+
+        func font(for size: DynamicTypeSize) -> UIFont {
+            let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(size))
+            return UIFontMetrics(forTextStyle: style).scaledFont(for: base, compatibleWith: traits)
+        }
+    }
+
+    /// UIKit twins of `body` and `title`. Same sizes, same weights, same text
+    /// styles; a mismatch would show as a field that sits a hair off its
+    /// neighbours.
+    static let bodyUI = UIType(base: .systemFont(ofSize: 14, weight: .regular), style: .body)
+    static let titleUI = UIType(base: .systemFont(ofSize: 15, weight: .semibold), style: .headline)
     /// The hero figure typed in place (`MoneyField(style: .hero)`): the same
     /// size and weight as `hero`, figures lined up.
-    static let heroUI: UIFont = {
+    static let heroUI: UIType = {
         let base = UIFont.systemFont(ofSize: 36, weight: .bold)
         let digits = base.fontDescriptor.addingAttributes([.featureSettings: [[
             UIFontDescriptor.FeatureKey.type: kNumberSpacingType,
             UIFontDescriptor.FeatureKey.selector: kMonospacedNumbersSelector]]])
-        return UIFont(descriptor: digits, size: 36)
+        return UIType(base: UIFont(descriptor: digits, size: 36), style: .largeTitle)
     }()
 
     /// The operator row `MoneyField` puts above the number pad. It is drawn
@@ -219,6 +261,10 @@ enum Organic {
         /// Space between the row and the keyboard proper.
         static let lift: CGFloat = 8
         static let keyFont = UIFont.systemFont(ofSize: 22, weight: .regular)
+        /// The widest the operator row runs over a phone's number pad: about
+        /// the pad's own width, which the system keeps narrow and centred on a
+        /// wide screen (a foldable's inner screen).
+        static let rowMaxWidth: CGFloat = 500
 
         /// The system keyboard's panel and key greys, light and dark. UIKit
         /// does not expose them, so they are copied here.
@@ -235,9 +281,9 @@ enum Organic {
 
     /// Big numbers on sheets and cards. Kept as a function so the call sites
     /// that asked for "display at this size" still read that way; the face is
-    /// the system's, bold, with figures that line up.
+    /// the system's, bold, with figures that line up, scaling like `hero`.
     static func display(_ size: CGFloat) -> Font {
-        .system(size: size, weight: .bold).monospacedDigit()
+        scaled(size, .bold, relativeTo: .largeTitle).monospacedDigit()
     }
 
     // MARK: Radii
@@ -262,6 +308,10 @@ enum Organic {
         static let l: CGFloat = 12
         static let card: CGFloat = 16
         static let gutter: CGFloat = 16
+        /// Added above and below a small control's drawing as hit area only
+        /// (taken back with negative padding), so a 25-pt pill still answers
+        /// a 44-pt finger without moving anything around it.
+        static let tapSlop: CGFloat = 10
     }
 
     // MARK: Chrome
@@ -270,8 +320,53 @@ enum Organic {
     static let stroke: CGFloat = 1
     /// A selected chip's border.
     static let strokeStrong: CGFloat = 1.5
+    /// The smallest a tap target may be, drawn or not (Apple's 44 pt).
+    static let minTap: CGFloat = 44
     /// Tallest touch target the app draws: primary buttons.
     static let buttonHeight: CGFloat = 52
+
+    // MARK: Layout
+
+    /// The narrowest a screen may be and still hold a list and the row it
+    /// opened side by side (`ListDetail`, decision #41 as amended 2026-12-25).
+    /// A foldable's inner screen held upright is about 670 pt: halved, a shop's
+    /// name wrapped to three lines and the chips were cut, so there the list
+    /// is one column and a row pushes its page. An iPad upright (744 pt and
+    /// up) and the inner screen sideways keep both.
+    static let listDetailFrom: CGFloat = 720
+
+    /// The narrowest a page's content may measure, inside its gutters, and
+    /// still be drawn as two columns (`AdaptiveColumns`, `TwoColumnsByWidth`;
+    /// decision #41 as amended 2026-12-25, D6 of the inner-screen plan). A
+    /// foldable's inner screen held upright measures about 640 pt there: two
+    /// columns of 310 pt were narrower than its outer screen's one, so it
+    /// gets one. An iPad upright (712 pt and up) and the inner screen
+    /// sideways keep two; a 680 pt `readableWidth` column just does.
+    static let twoColumnsFrom: CGFloat = 680
+
+    /// The width a chart's height is drawn for: about a phone's card, so no
+    /// phone sees a change. Wider (a foldable's inner screen, an iPad) the
+    /// height grows in step with the width, up to `chartGrowthCap` times its
+    /// own: at a fixed height a chart stretched across a wide screen read as
+    /// a flat strip.
+    static let chartBaseWidth: CGFloat = 380
+    static let chartGrowthCap: CGFloat = 1.6
+
+    /// A chart's height at `width`, from the height it has on a phone.
+    static func chartHeight(_ base: CGFloat, width: CGFloat?) -> CGFloat {
+        guard let width, width > chartBaseWidth else { return base }
+        return (base * min(width / chartBaseWidth, chartGrowthCap)).rounded()
+    }
+
+    /// A day cell on the Recurring calendar as wide as this or wider says the
+    /// day's net amount under its dots; narrower (a phone) the dots and the
+    /// income figure are all that fit.
+    static let calendarAmountsFrom: CGFloat = 60
+    /// The same at regular width, where the calendar sits in a column of a
+    /// split screen: a foldable's inner screen sideways gives a cell about
+    /// 54 pt, which holds "−¥10K" with room, and D5 of the inner-screen plan
+    /// chose the amounts there. A phone (compact, 47–54 pt) keeps its dots.
+    static let calendarAmountsFromRegular: CGFloat = 48
 
     // MARK: UIKit bridging
 
@@ -286,13 +381,23 @@ enum Organic {
         scrolled.shadowColor = .clear
         let ink = UIColor.dynamic("18181B", "F2F1EE")
         for appearance in [atRest, scrolled] {
-            appearance.largeTitleTextAttributes = [.font: UIFont.systemFont(ofSize: 30, weight: .bold), .foregroundColor: ink]
-            appearance.titleTextAttributes = [.font: UIFont.systemFont(ofSize: 17, weight: .semibold), .foregroundColor: ink]
+            appearance.largeTitleTextAttributes = [.font: barFont(30, .bold, .largeTitle), .foregroundColor: ink]
+            appearance.titleTextAttributes = [.font: barFont(17, .semibold, .headline), .foregroundColor: ink]
         }
         UINavigationBar.appearance().standardAppearance = scrolled
         UINavigationBar.appearance().compactAppearance = scrolled
         UINavigationBar.appearance().scrollEdgeAppearance = atRest
         UINavigationBar.appearance().tintColor = UIColor.dynamic("C2461A", "E0602F")
+    }
+
+    /// A bar title at the phone's text size when the app starts, no larger
+    /// than at `maxTextSize`. An appearance proxy is read once, so a size
+    /// changed while the app runs reaches the bar at the next launch.
+    private static func barFont(_ size: CGFloat, _ weight: UIFont.Weight, _ style: UIFont.TextStyle) -> UIFont {
+        let metrics = UIFontMetrics(forTextStyle: style)
+        let cap = metrics.scaledValue(for: size, compatibleWith:
+            UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(maxTextSize)))
+        return metrics.scaledFont(for: .systemFont(ofSize: size, weight: weight), maximumPointSize: cap)
     }
 }
 
@@ -303,4 +408,29 @@ func metaLine(_ parts: String...) -> String {
     parts.map { $0.trimmingCharacters(in: .whitespaces) }
         .filter { !$0.isEmpty }
         .joined(separator: " · ")
+}
+
+/// "1st", "22nd" — a day of the month as the reader's language writes it.
+/// "\(day)th" read "1th" and "22th", and only English has that suffix at all.
+/// Japanese and Vietnamese name a day as 5日 / ngày 5: their catalogue lines
+/// carry the 日 or ngày, and their ordinals (第5, thứ 5) read wrong beside it,
+/// so they get the bare number.
+func ordinal(_ n: Int) -> String {
+    let language = Bundle.main.preferredLocalizations.first ?? "en"
+    if language.hasPrefix("ja") || language.hasPrefix("vi") { return "\(n)" }
+    let f = NumberFormatter(); f.numberStyle = .ordinal
+    return f.string(from: n as NSNumber) ?? "\(n)"
+}
+
+/// The day of the month a field holds, or nil when it is blank or outside
+/// 1–31. Forms say so under the field rather than quietly clamping 32 to 31
+/// or reading 0 as the 1st.
+func dayOfMonth(_ typed: String) -> Int? {
+    dayOfMonth(Int(typed.filter(\.isNumber)))
+}
+
+/// The same for a `NumberField`'s value, which is already a number.
+func dayOfMonth(_ n: Int?) -> Int? {
+    guard let n, (1...31).contains(n) else { return nil }
+    return n
 }

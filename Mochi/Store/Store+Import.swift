@@ -73,6 +73,14 @@ extension Store {
         /// — the sheet knows something the book does not, and a second copy of
         /// the item would be worse than either.
         var updates: String? = nil
+        /// The channel as this row's sheet wrote it, before it was read as a
+        /// book channel. Two spellings read as one channel ("Mercari" and
+        /// "Merc") are two decisions on screen, and a change to one must not
+        /// carry the other's rows with it.
+        var writtenChannel: String? = nil
+        /// Net was blank on a sold row, so it is the channel's to say, and
+        /// which channel that is, at what fee, is settled only on import.
+        var netFromChannel = false
 
         /// A row that overwrites is not a duplicate to skip: it is the reason
         /// the sheet was pasted. The chips above the list leave it alone.
@@ -118,6 +126,9 @@ extension Store {
         /// Every sales channel the sheet names, in the order it first names
         /// them: what it was matched to, or that it is new.
         var channels: [ChannelUse] = []
+        /// The book's items when the preview was read, which every row was
+        /// judged against. nil for a preview not read from the book.
+        var bookItemIDs: Set<String>? = nil
 
         var includedCount: Int { rows.filter(\.include).count }
         var duplicateCount: Int { rows.filter(\.isDuplicate).count }
@@ -154,7 +165,7 @@ extension Store {
                             "buy on market", "buy on", "buy at", "market", "購入先", "購入店",
                             "noi mua", "nơi mua", "cua hang", "cửa hàng", "nguoi ban", "người bán"],
             "Card": ["card", "paid with", "payment", "the", "thẻ", "the tin dung", "thẻ tín dụng", "カード"],
-            "Est": ["est", "estimate", "estimated", "value", "worth", "asking", "list price",
+            "Worth": ["worth", "est", "estimate", "estimated", "value", "asking", "list price",
                     "sell price", "selling price", "asking price",
                     "gia ban", "giá bán", "gia uoc tinh", "giá ước tính"],
             "Channel": ["channel", "platform", "marketplace", "sell on", "kenh", "kênh", "noi ban", "nơi bán"],
@@ -169,6 +180,9 @@ extension Store {
             "Accessories": ["accessories", "extras", "included", "phu kien", "phụ kiện", "kem theo", "kèm theo"],
             "Condition": ["condition", "grade", "tinh trang may", "tình trạng máy", "ghi chu", "ghi chú"],
             "Attributes": ["attributes", "specs", "details", "thuoc tinh", "thuộc tính"],
+            "Quantity": ["quantity", "qty", "so luong", "số lượng", "数量"],
+            "Purchase costs": ["purchase costs"],
+            "Lot": ["lot"],
         ]
         var map: [String: String] = [:]
         for (canonical, names) in table {
@@ -187,7 +201,7 @@ extension Store {
         "the vo", "the chong",              // Thẻ vợ / Thẻ chồng — another person's card
         "% point", "point %", "%point",     // the rate; the figure is "Earn Point"
         "new price", "gia moi",             // price new, not what it fetches now
-        "loan time", "loan months",         // a plan's length lives in Wallet, not on the item
+        "loan time", "loan months",         // a plan's length lives in Money, not on the item
     ]
 
     // MARK: - Parsing
@@ -196,6 +210,7 @@ extension Store {
     /// often in the first line — a file with tabs is never treated as CSV.
     func parseImport(_ text: String) -> ImportPreview {
         var preview = ImportPreview()
+        preview.bookItemIDs = Set(data.items.map(\.id))
         let lines = text.replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\r", with: "\n")
             .components(separatedBy: "\n")
@@ -249,7 +264,12 @@ extension Store {
 
         // Keys are folded — case, accents, punctuation and doubled spaces all
         // ignored — so "Sigma 35mm F1.4" and "sigma  35mm f1,4" are one thing.
-        var seenInFile: [String: SeenRow] = [:]
+        // Every earlier line of a name, not the last: a same-name line from
+        // another shop between two copies must not hide the repeat.
+        var seenInFile: [String: [SeenRow]] = [:]
+        // The parts of one purchase, as Export marks them, under an id of
+        // this import's own: the mark may be one the book still uses.
+        var lots: [String: String] = [:]
 
         for (index, raw) in body {
             let cells = splitRow(raw, sep: sep)
@@ -262,7 +282,7 @@ extension Store {
             guard !name.isEmpty else {
                 // A trailing row left behind by formulas carries no name and no
                 // money. Reporting those as errors would bury the real ones.
-                let carriesSomething = ["Buy", "Est", "Sold price", "Bought from", "Card", "Channel"]
+                let carriesSomething = ["Buy", "Worth", "Sold price", "Bought from", "Card", "Channel"]
                     .contains { !isBlank(value($0)) }
                 if carriesSomething {
                     preview.failures.append((index + 1, "No name in this row."))
@@ -277,13 +297,16 @@ extension Store {
                             boughtOn: .now,
                             buyPrice: number(value("Buy")),
                             cardName: value("Card"),
-                            estimatedPrice: number(value("Est")),
+                            estimatedPrice: number(value("Worth")),
                             plannedChannel: value("Channel"))
             item.categoryName = value("Category")
             item.boughtFrom = value("Bought from")
             item.accessories = value("Accessories")
             item.condition = value("Condition")
 
+            // Whether this row's own date was read: one the app supplied
+            // (today) cannot tell two purchases apart, in a dated sheet too.
+            let dateRead = parseDate(value("Date")) != nil
             if let date = parseDate(value("Date")) { item.boughtOn = date }
             else if !isBlank(value("Date")) { warnings.append("Could not read the date \"\(value("Date"))\".") }
             // An undated row still comes in, dated today — but say so: today is
@@ -292,11 +315,19 @@ extension Store {
 
             item.pointsEarned = number(value("Points"))
             item.shippingFee = optionalNumber(value("Shipping"))
+            if let units = optionalNumber(value("Quantity")), units > 1 { item.quantity = units }
+            if let costs = optionalNumber(value("Purchase costs")), costs != 0 { item.purchaseCosts = costs }
+            let lot = value("Lot")
+            if !isBlank(lot) {
+                item.lotID = lots[lot] ?? UUID().uuidString
+                lots[lot] = item.lotID
+            }
 
             // Status is written a dozen ways. A "Sold?" column of TRUE/FALSE is
-            // as common as the word itself, and "keep" wins over both.
+            // as common as the word itself, and "keep" wins over both. "To use"
+            // is the app's own word for it, so it reads as keep too.
             let status = value("Status").lowercased().trimmingCharacters(in: .whitespaces)
-            item.keep = status.contains("keep") || status.contains("giu") || status.contains("giữ")
+            item.keep = status.contains("keep") || status.contains("use") || status.contains("giu") || status.contains("giữ")
 
             let soldPrice = optionalNumber(value("Sold price"))
             let soldDate = parseDate(value("Sold date"))
@@ -306,12 +337,13 @@ extension Store {
 
             // A price in a "Sell Price" column is only a sale once something
             // says it sold — otherwise it is what you hope to get for it.
+            var netFromChannel = false
             if !item.keep, saidSold || (!saidUnsold && (soldPrice != nil || soldDate != nil)) {
                 let channel = value("Channel")
                 let price = soldPrice ?? item.estimatedPrice
                 let net = optionalNumber(value("Net"))
-                    ?? netProceeds({ var p = item; p.estimatedPrice = price; return p }(), channelName: channel)
-                item.sale = SaleRecord(price: price, channel: channel, net: net,
+                netFromChannel = net == nil
+                item.sale = SaleRecord(price: price, channel: channel, net: net ?? price,
                                        date: soldDate ?? item.boughtOn)
             }
 
@@ -325,10 +357,10 @@ extension Store {
             // decision to keep. What is said beats what is inferred.
             if !item.keep, !item.isSold, hasChannelColumn, item.plannedChannel.isEmpty {
                 if saidUnsold {
-                    warnings.append("No channel yet — it comes in for sale; add where it will sell from its own page.")
+                    warnings.append("No channel yet — it comes in under In stock; add where it will sell from its own page.")
                 } else {
                     item.keep = true
-                    warnings.append("No channel — brought in as Keeping.")
+                    warnings.append("No channel — brought in under Mine.")
                 }
             }
 
@@ -354,6 +386,7 @@ extension Store {
                     item.cardName = ""
                 }
             }
+            let writtenChannel = item.plannedChannel.isEmpty ? nil : item.plannedChannel
             if !item.plannedChannel.isEmpty {
                 let written = item.plannedChannel
                 let matched = resolve(written, against: data.channels.map(\.name))
@@ -386,37 +419,49 @@ extension Store {
             var detail = ""
             var updates: String? = nil
 
-            if let earlier = seenInFile[key], earlier.sameDay(as: item.boughtOn),
-               earlier.samePlace(as: item) {
+            if let earlier = seenInFile[key]?.first(where: {
+                $0.sameDay(as: item.boughtOn) && $0.samePlace(as: item) && (item.lotID == nil || $0.lot != item.lotID)
+            }) {
                 // Two lines that agree on name, day and market. With a 購入日 in
                 // the sheet that is one purchase written twice. Without one,
                 // "the same day" is only today's date, which the app supplied
                 // itself — and two of a thing is as likely as one typed twice,
                 // so it is said and both come in.
-                kind = hasDateColumn ? .repeatedInFile : .sameNameOnly
-                detail = hasDateColumn
+                let dated = hasDateColumn && dateRead && earlier.dated
+                kind = dated ? .repeatedInFile : .sameNameOnly
+                detail = dated
                     ? "The same purchase is already on line \(earlier.line) of this sheet."
-                    : "The same name is on line \(earlier.line). With no purchase date in the sheet, two of a thing and one written twice read alike — both come in."
+                    : hasDateColumn
+                        ? "The same name is on line \(earlier.line). With no purchase date on these lines, two of a thing and one written twice read alike — both come in."
+                        : "The same name is on line \(earlier.line). With no purchase date in the sheet, two of a thing and one written twice read alike — both come in."
             } else if let match = bestMatch(for: item, key: key) {
                 kind = match.kind
                 detail = match.detail
+                // Today's date, supplied by the app, matching something bought
+                // today says nothing about it being the same purchase. It is
+                // still left off as a repeat — the same sheet pasted twice in a
+                // day looks exactly like this — but never written over below.
                 // The same purchase, and this row says it sold: the sheet is
                 // ahead of the book, so it writes over the item rather than
-                // being skipped as a repeat.
-                if kind == .exact, item.isSold {
+                // being skipped as a repeat. One the book already sold is not
+                // behind: the sheet is only its copy, and laying it over would
+                // replace the sale the app kept.
+                if kind == .exact, dateRead, item.isSold,
+                   data.items.first(where: { $0.id == match.id })?.isSold == false {
                     updates = match.id
                     detail = "This row says sold — it updates the one you already have."
                 }
             }
-            seenInFile[key] = SeenRow(line: index + 1, boughtOn: item.boughtOn,
-                                      place: Store.placeKey(item))
+            seenInFile[key, default: []].append(SeenRow(line: index + 1, boughtOn: item.boughtOn,
+                                                        place: Store.placeKey(item), dated: dateRead, lot: item.lotID))
 
             preview.rows.append(ImportRow(item: item, line: index + 1,
                                           warnings: warnings,
                                           duplicate: kind,
                                           duplicateDetail: detail,
                                           include: updates != nil || !kind.blocksByDefault,
-                                          updates: updates))
+                                          updates: updates, writtenChannel: writtenChannel,
+                                          netFromChannel: netFromChannel))
         }
         return preview
     }
@@ -431,27 +476,33 @@ extension Store {
 
         // The preview was built at paste time. Anything could have been added
         // since — including by a previous tap of this button — so the guard is
-        // applied again here, against what is actually in the book now.
+        // applied again here, against what the book gained since then. What
+        // it held at paste time the preview has ruled on already: a dateless
+        // sheet's second chair beside the book's chair comes in as promised.
         // A row the user switched back on deliberately still goes in; what this
         // stops is the same paste landing twice.
-        let writtenKeys = Set(data.items.map { Store.purchaseKey($0) })
+        // By id, not by key: the book's chair and the one a first tap wrote
+        // share a key, and only the second is new since the preview.
+        let gained = preview.bookItemIDs.map { known in data.items.filter { !known.contains($0.id) } } ?? data.items
+        let writtenKeys = Set(gained.map { Store.purchaseKey($0) })
 
         // The preview already rewrote matched names to the book's own; what
         // the rows carry now is `matched ?? written`. The plan decided on
         // screen may point that somewhere else again — at a different existing
         // channel, or at a new one under the sheet's own name — so every name
         // the rows carry is mapped once, here, before anything is written.
+        // Keyed by the name as written: two spellings can carry the same
+        // book name, and keyed by that they overwrote each other's plan.
         var rename: [String: String] = [:]
         var createdChannels: [String] = []
         for use in preview.channels {
-            let carried = use.matched ?? use.written
             let plan = channelPlans[use.written]
                 ?? (use.matched.map { .use($0) } ?? .create(rate: 0, isPoints: false))
             switch plan {
             case .use(let name):
-                rename[carried] = name
+                rename[use.written] = name
             case .create(let rate, let isPoints):
-                rename[carried] = use.written
+                rename[use.written] = use.written
                 guard !data.channels.contains(where: { $0.name == use.written }) else { continue }
                 data.channels.append(SalesChannel(name: use.written, rate: rate, isPoints: isPoints))
                 createdChannels.append(use.written)
@@ -464,28 +515,48 @@ extension Store {
         /// Items about to be overwritten, as they stand now, so undo can put
         /// them back untouched.
         var replaced: [Item] = []
+        /// The same items as written, so undo can tell one changed since.
+        var overwritten: [Item] = []
         for row in rows {
             var item = row.item
-            if let to = rename[item.plannedChannel] { item.plannedChannel = to }
-            if let sale = item.sale, let to = rename[sale.channel] { item.sale?.channel = to }
+            let saleRides = item.sale?.channel == item.plannedChannel
+            if let to = rename[row.writtenChannel ?? item.plannedChannel] {
+                // The sale was read through the same channel as the plan.
+                if saleRides { item.sale?.channel = to }
+                item.plannedChannel = to
+            }
+            if !saleRides, let sale = item.sale, let to = rename[sale.channel] { item.sale?.channel = to }
 
             // A sold row on a purchase the book already holds writes over it.
             // The item keeps its id — everything pointing at it still points at
             // it — and keeps whatever the sheet had no column for.
             if let id = row.updates, let index = data.items.firstIndex(where: { $0.id == id }) {
                 let before = data.items[index]
+                var merged = Store.merge(item, over: before)
+                // A purchase already booked keeps what paid and what it cost:
+                // the sheet is saying it sold, and a price or card laid over it
+                // here would leave the booked transaction disagreeing until the
+                // next unrelated edit rewrote it.
+                if data.transactions?.contains(where: { $0.itemID == before.id && $0.kind == .asset }) == true {
+                    merged.buyPrice = before.buyPrice
+                    merged.purchaseCosts = before.purchaseCosts
+                    merged.cardName = before.cardName
+                }
+                if row.netFromChannel { workOutNet(&merged) }
                 replaced.append(before)
-                data.items[index] = Store.merge(item, over: before)
+                overwritten.append(merged)
+                data.items[index] = merged
                 continue
             }
 
             // What this stops is the same paste landing twice — a row matching
-            // something the book *already* held when the button was pressed.
+            // something the book gained between the preview and the button.
             // It is checked against the book alone: two rows of one sheet that
             // look alike are two lines the reader wrote and the preview already
             // ruled on, and quietly dropping the second one made an import of
             // 5 rows write 3. A row switched back on deliberately still goes in.
             if !row.duplicate.blocksByDefault && writtenKeys.contains(Store.purchaseKey(item)) { continue }
+            if row.netFromChannel { workOutNet(&item) }
             written.append(item)
         }
         // In one go, and in the sheet's own order: inserting each row at the
@@ -496,15 +567,24 @@ extension Store {
             data.channels.removeAll { createdChannels.contains($0.name) }
             return 0
         }
-        recordImport(written, replaced: replaced, source: source, createdChannels: createdChannels)
+        recordImport(written, replaced: replaced, overwritten: overwritten, source: source, createdChannels: createdChannels)
         save()
         return written.count + replaced.count
+    }
+
+    /// What a sale with no Net in the sheet left, by the channel it was made
+    /// on as the book has it now.
+    private func workOutNet(_ item: inout Item) {
+        guard let sale = item.sale else { return }
+        let net = netProceeds(item, channelName: sale.channel, price: sale.price)
+        item.sale?.net = net
     }
 
     /// The sheet's row laid over the item the book already has. The row wins
     /// wherever it says anything — it is the newer reading — and every field a
     /// sheet has no column for, or left blank, keeps what the book knew:
-    /// condition, accessories, the attribute checklist.
+    /// condition, accessories, the attribute checklist, its worth over time,
+    /// warranty, receipt, listing link and whether it was bought to resell.
     static func merge(_ row: Item, over existing: Item) -> Item {
         var merged = row
         merged.id = existing.id
@@ -520,6 +600,19 @@ extension Store {
         if merged.plannedChannel.isEmpty { merged.plannedChannel = existing.plannedChannel }
         if merged.shippingFee == nil { merged.shippingFee = existing.shippingFee }
         if merged.pointRateOverride == nil { merged.pointRateOverride = existing.pointRateOverride }
+        if merged.valueHistory == nil { merged.valueHistory = existing.valueHistory }
+        if merged.warrantyUntil == nil { merged.warrantyUntil = existing.warrantyUntil }
+        if merged.warrantyNote.isEmpty { merged.warrantyNote = existing.warrantyNote }
+        if merged.receiptFile == nil { merged.receiptFile = existing.receiptFile }
+        if merged.link == nil { merged.link = existing.link }
+        merged.quantity = merged.quantity ?? existing.quantity
+        merged.purchaseCosts = merged.purchaseCosts ?? existing.purchaseCosts
+        merged.place = merged.place ?? existing.place
+        merged.listedOn = merged.listedOn ?? existing.listedOn
+        // The sheet's mark is this import's own; the book's parts share theirs.
+        merged.lotID = existing.lotID
+        merged.pastSales = merged.pastSales ?? existing.pastSales
+        merged.boughtToResell = merged.boughtToResell || existing.boughtToResell
         // Sold wins, and a sold item is not being kept.
         if merged.isSold { merged.keep = false }
         return merged
@@ -537,17 +630,40 @@ extension Store {
         return data.items.filter { ids.contains($0.id) }
     }
 
+    /// The items an import wrote a sale over that undo can still put back:
+    /// those that read as the import left them. One changed since — sold
+    /// again, re-valued, edited — keeps what was done to it, since putting
+    /// the old copy back would take away more than the import did.
+    func updatesToPutBack(_ batch: ImportBatch) -> [Item] {
+        let befores = (batch.updatedItems ?? []).filter { b in data.items.contains { $0.id == b.id } }
+        guard let written = batch.writtenItems else { return befores }
+        return befores.filter { b in
+            guard let now = data.items.first(where: { $0.id == b.id }) else { return false }
+            return written.first { $0.id == b.id } == now
+        }
+    }
+
+    /// Items an import marked sold that have changed since, and stay.
+    func updatesChangedSince(_ batch: ImportBatch) -> Int {
+        let present = (batch.updatedItems ?? []).filter { b in data.items.contains { $0.id == b.id } }.count
+        return present - updatesToPutBack(batch).count
+    }
+
     /// Undo an import: take back the items it wrote and drop the entry.
-    /// Nothing else moved when they came in, so nothing else moves now.
+    /// Nothing else moved when they came in — but what was linked to one of
+    /// them since goes as deleting the item takes it (`unlinkItems`): a plan
+    /// keeps its money, the purchase booked for it goes with it, and a spend
+    /// made a belonging is a spend again.
     @discardableResult
     func deleteImportBatch(_ batch: ImportBatch) -> Int {
         let ids = Set(batch.itemIDs)
         let going = data.items.filter { ids.contains($0.id) }
         data.items.removeAll { ids.contains($0.id) }
+        unlinkItems(Set(going.map(\.id)))
         // An import that wrote a sale over an item did not add anything to
         // remove: undo puts the item back as it was instead.
         var restored = 0
-        for before in batch.updatedItems ?? [] {
+        for before in updatesToPutBack(batch) {
             guard let index = data.items.firstIndex(where: { $0.id == before.id }) else { continue }
             data.items[index] = before
             restored += 1
@@ -637,9 +753,13 @@ extension Store {
         let line: Int
         let boughtOn: Date
         let place: String
+        /// The row's date was read, not supplied as today.
+        let dated: Bool
+        /// Parts of one purchase are not the purchase written twice.
+        let lot: String?
 
         func sameDay(as other: Date) -> Bool {
-            Calendar.current.isDate(boughtOn, inSameDayAs: other)
+            Calendar.book.isDate(boughtOn, inSameDayAs: other)
         }
         func samePlace(as item: Item) -> Bool { place == Store.placeKey(item) }
     }
@@ -653,12 +773,14 @@ extension Store {
         guard !sameName.isEmpty else { return nil }
 
         let place = Store.placeKey(item)
-        let calendar = Calendar.current
+        let calendar = Calendar.book
 
-        // Same day and same shop: the same purchase, twice.
-        if let hit = sameName.first(where: {
-            calendar.isDate($0.boughtOn, inSameDayAs: item.boughtOn) && Store.placeKey($0) == place
-        }) {
+        // Same day and same shop: the same purchase, twice. One that sold in
+        // pieces is several rows here, and the row is the piece like it: the
+        // part that sold must not read as news about the ones still in stock.
+        let same = sameName.filter { calendar.isDate($0.boughtOn, inSameDayAs: item.boughtOn) && Store.placeKey($0) == place }
+        if let hit = same.first(where: { $0.units == item.units && $0.isSold == item.isSold })
+            ?? same.first(where: { $0.units == item.units }) ?? same.first {
             let where_ = Store.placeLabel(hit)
             return (.exact, where_.isEmpty
                     ? "Already here: bought \(hit.boughtOn.formatted(date: .abbreviated, time: .omitted))."
@@ -748,7 +870,7 @@ extension Store {
         return nil
     }
 
-    private func recordImport(_ items: [Item], replaced: [Item] = [], source: String,
+    private func recordImport(_ items: [Item], replaced: [Item] = [], overwritten: [Item] = [], source: String,
                               createdChannels: [String]) {
         data.ledger.insert(LedgerEntry(date: .now,
                                        label: "Imported \(items.count) item(s), updated \(replaced.count)",
@@ -759,7 +881,8 @@ extension Store {
                                 addedToDebt: false, source: source,
                                 createdChannels: createdChannels.isEmpty ? nil : createdChannels,
                                 createdWallets: nil,
-                                updatedItems: replaced.isEmpty ? nil : replaced)
+                                updatedItems: replaced.isEmpty ? nil : replaced,
+                                writtenItems: overwritten.isEmpty ? nil : overwritten)
         data.importBatches = [batch] + (data.importBatches ?? [])
     }
 }
@@ -775,13 +898,13 @@ extension Store {
     static let importColumnHelp: [(column: String, help: LocalizedStringKey)] = [
         ("Name", "Required. Everything else can be left blank."),
         ("Category", "Free text. A category this book doesn't have stays a label."),
-        ("Status", "for sale · keep · sold"),
+        ("Status", "to sell · to use · sold (for sale and keep read too)"),
         ("Date", "Bought on. 20/8/2026, 2026-08-20 and 8/20/2026 all read."),
         ("Buy", "What you paid. ¥ and commas are fine."),
         ("Bought from", "The shop or seller. Used with the name and date to spot the same purchase twice."),
-        ("Card", "Must match a card in Wallet, or it comes in without one."),
-        ("Est", "What you think it is worth now."),
-        ("Channel", "Where you plan to sell. A name this book does not have is created on import. Left blank, the item comes in as Keeping."),
+        ("Card", "Must match a card in Money, or it comes in without one."),
+        ("Worth", "What you think it is worth now."),
+        ("Channel", "Where you plan to sell. A name this book does not have is created on import. Left blank, the item comes in under Mine."),
         ("Shipping", "What postage costs. Left out, the default in Settings is used."),
         ("Sold price", "Fills only for sold rows."),
         ("Sold date", "Fills only for sold rows."),
@@ -790,6 +913,9 @@ extension Store {
         ("Accessories", "Free text."),
         ("Condition", "Free text."),
         ("Attributes", "name=value pairs joined by ; — Fungus=No; Hood=Yes"),
+        ("Quantity", "How many were bought together. Buy is for all of them."),
+        ("Purchase costs", "Paid on top of Buy to get it: postage in, a repair."),
+        ("Lot", "The same mark on every part of one purchase that sold in pieces."),
     ]
 
     /// A two-row example built from this book's own cards, channels and
@@ -803,9 +929,17 @@ extension Store {
         // reading it do not use, and a blank cell is valid in every one of
         // these columns anyway.
         let category = data.categories.first?.name ?? ""
-        let names = data.items.prefix(2).map(\.name)
-        let firstName = names.first ?? "Something you bought"
-        let secondName = names.count > 1 ? names[1] : "Something you sold"
+        // Names the book does not hold: a name taken from the book came back
+        // from the preview flagged "Same name" on both rows, an example that
+        // warns about itself.
+        let taken = Set(data.items.map { $0.name.lowercased() })
+        func unused(_ base: String) -> String {
+            var name = base, n = 2
+            while taken.contains(name.lowercased()) { name = "\(base) \(n)"; n += 1 }
+            return name
+        }
+        let firstName = unused("Something you bought")
+        let secondName = unused("Something you sold")
         let shop = data.items.first { !$0.boughtFrom.isEmpty }?.boughtFrom ?? ""
         let attributes = (data.categories.first?.attributes ?? []).prefix(2)
             .map { "\($0.name)=\($0.kind == .bool ? "Yes" : "")" }
@@ -817,12 +951,15 @@ extension Store {
         let bought = formatter.string(from: today.addingTimeInterval(-60 * 60 * 24 * 30))
         let sold = formatter.string(from: today)
 
+        // One cell per header name, in Export's order: a postage cell here
+        // once pushed every later value a column left, so the "to sell" row
+        // read as sold.
         let rows = [
             Store.exportColumns,
-            [firstName, category, "for sale", bought, "48000", shop, card,
-             "72000", cashChannel, "1000", "", "", "", "", "Box, spare", "Mint", attributes],
+            [firstName, category, "to sell", bought, "48000", shop, card,
+             "72000", cashChannel, "", "", "", "", "", "Box, spare", "Mint", attributes, "", "", ""],
             [secondName, category, "sold", bought, "398000", shop, card,
-             "430000", cashChannel, "1000", "432000", sold, "", "", "", "", ""],
+             "430000", cashChannel, "", "432000", sold, "", "", "", "", "", "", "", ""],
         ]
         return rows.map { $0.joined(separator: "\t") }.joined(separator: "\n")
     }

@@ -47,6 +47,17 @@ struct AccountForecastTests {
         #expect(Finance.shortfall(days) == nil)
     }
 
+    /// Rent on the 27th is paid after the salary of the 23rd (the 25th is a
+    /// Sunday): the balance quoted after it counts that salary, so the one-line
+    /// answers name it. JCB on the 13th comes before any salary.
+    @Test func theIncomeABalanceAfterCountsIsNamed() {
+        let rent = Finance.incomeCounted(through: Self.day(2026, 10, 27), book(), today: today)
+        #expect(rent.contains { $0.label == "Salary" && $0.amount == 380_000 && $0.date == Self.day(2026, 10, 23) })
+        #expect(rent.allSatisfy { $0.amount > 0 })
+        let jcb = Finance.incomeCounted(through: Self.day(2026, 10, 13), book(), today: today)
+        #expect(!jcb.contains { $0.label == "Salary" })
+    }
+
     @Test func noMoveOnceTheAccountsAreBalanced() {
         var a = book()
         a.wallets[0].balance -= 66_000
@@ -111,8 +122,9 @@ struct AccountForecastTests {
     @Test func aMarketplaceBalanceArrivesAsAWithdrawalInTime() {
         let a = book()
         let payout = Finance.events(a, from: today, to: end).first { $0.kind == .payout }
-        // Three business days before Tue 27 Oct, landing the day before: Wed 21.
-        #expect(payout?.date == Self.day(2026, 10, 21))
+        // Asked for by Wed 21 Oct, three business days before Tue 27; counted
+        // from Mon 26, the day it lands.
+        #expect(payout?.date == Self.day(2026, 10, 26))
         #expect(payout?.amount == 86_200)
         #expect(payout?.account == "SMBC")
     }

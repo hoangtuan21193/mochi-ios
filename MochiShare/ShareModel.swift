@@ -25,7 +25,8 @@ final class ShareModel {
     var price = 0
     var shop = ""
     var account = ""
-    var purpose: SharedEntry.Purpose = .use
+    /// Bought to sell on unless it is said otherwise, as in Buy.
+    var purpose: SharedEntry.Purpose = .sell
     var image: URL?
     /// What the page asked; shown under Paid once the user may have paid less.
     private(set) var listed: Int?
@@ -40,6 +41,12 @@ final class ShareModel {
 
     var currency: Currency { snapshot.flatMap { Currency(rawValue: $0.currency) } ?? .jpy }
     var accounts: [String] { snapshot?.accounts ?? [] }
+    /// The accounts under whose they are; one nameless group where the book is one person's.
+    var people: [ShareSnapshot.Person] { snapshot?.people ?? [.init(name: nil, accounts: accounts)] }
+    /// "Rakuten Card · Linh" where the book has more than one person's accounts.
+    var accountWithOwner: String {
+        metaLine(account, people.first { $0.accounts.contains(account) }?.name ?? "")
+    }
     /// The same page saved before, by link.
     var known: ShareSnapshot.Known? { link.flatMap { snapshot?.links[$0.absoluteString] } }
     var canSave: Bool { snapshot != nil && price > 0 && !name.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -57,7 +64,7 @@ final class ShareModel {
             .trimmingCharacters(in: .whitespacesAndNewlines)
         if let words, !words.isEmpty { name = ListingReader.cleanTitle(words, site: nil) }
         shop = ListingReader.shopName(site: nil, host: url?.host, known: snapshot?.shops ?? [])
-        rememberShop()
+        rememberAccount()
         guard let snapshot else { return }
         guard snapshot.lookUpListings else { phase = .off; return }
         guard let url else { phase = .unread(foreign: nil); return }
@@ -67,7 +74,7 @@ final class ShareModel {
         if let title = listing.title, !title.isEmpty { name = title }
         image = listing.image
         let named = ListingReader.shopName(site: listing.site, host: url.host, known: snapshot.shops)
-        if !named.isEmpty, named != shop { shop = named; rememberShop() }
+        if !named.isEmpty, named != shop { shop = named; rememberAccount() }
         if let p = listing.price {
             listed = p
             if price == 0 { price = p }
@@ -77,11 +84,10 @@ final class ShareModel {
         }
     }
 
-    /// The account and the reason that shop was last bought from with.
-    private func rememberShop() {
+    /// The account that shop was last paid from.
+    private func rememberAccount() {
         guard let snapshot else { return }
         if let last = snapshot.lastAccount[shop], snapshot.accounts.contains(last) { account = last }
-        purpose = snapshot.resellShops.contains(shop) ? .sell : .use
     }
 
     private static func extract(_ items: [NSExtensionItem]) async -> (URL?, String?) {
@@ -127,24 +133,31 @@ final class ShareModel {
     var preview: String {
         let amount = currency.format(price)
         guard price > 0 else {
-            if case .reading = phase { return String(localized: "Added as a belonging, not as spending, once the price is in.") }
-            return purpose == .spend ? String(localized: "Saved as a spend once you type the price.")
-                : String(localized: "Added as a belonging, not as spending, once you type the price.")
+            if case .reading = phase { return String(localized: "Saved once the price is in.") }
+            return String(localized: "Type the price to save it.")
         }
         switch (purpose, account.isEmpty) {
         case (.spend, false):
             return String(localized: "A spend of \(amount) on \(account), waiting in To review for its category. It reaches your book the next time Mochi opens.")
         case (.spend, true):
             return String(localized: "A spend of \(amount), waiting in To review for its category and account. It reaches your book the next time Mochi opens.")
-        case (_, false):
-            return String(localized: "Added as a belonging, not as spending: \(amount) on \(account). It reaches your book the next time Mochi opens.")
-        case (_, true):
-            return String(localized: "Added as a belonging for \(amount), paid from no account yet. It reaches your book the next time Mochi opens.")
+        case (.sell, false):
+            return String(localized: "Goes into stock: \(amount) on \(account). It reaches your book the next time Mochi opens.")
+        case (.sell, true):
+            return String(localized: "Goes into stock for \(amount), paid from no account yet. It reaches your book the next time Mochi opens.")
+        case (.use, false):
+            return String(localized: "Goes under Mine: \(amount) on \(account). It reaches your book the next time Mochi opens.")
+        case (.use, true):
+            return String(localized: "Goes under Mine for \(amount), paid from no account yet. It reaches your book the next time Mochi opens.")
         }
     }
 
+    /// One entry per sheet: a second tap on Save before the sheet closes
+    /// writes the same file again, and the app books one id once.
+    private let entryID = UUID().uuidString
+
     func save() -> Bool {
-        let entry = SharedEntry(date: .now, name: name.trimmingCharacters(in: .whitespacesAndNewlines), price: price,
+        let entry = SharedEntry(id: entryID, date: .now, name: name.trimmingCharacters(in: .whitespacesAndNewlines), price: price,
                                 shop: shop.trimmingCharacters(in: .whitespaces), account: account,
                                 purpose: purpose, link: link?.absoluteString)
         do { try ShareInbox.add(entry); return true } catch { saveFailed = true; return false }

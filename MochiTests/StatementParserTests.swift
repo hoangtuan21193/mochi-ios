@@ -70,4 +70,43 @@ struct StatementParserTests {
         let m = StatementParser.match(rows, account: "SMBC", a)
         #expect(m[rows[0].id] == .cardPayment("Rakuten Card"))
     }
+
+    /// A card's own annual fee names the card: on that card's statement it
+    /// is a charge, never a payment from the card to itself.
+    @Test func aCardsOwnFeeOnItsStatementIsACharge() {
+        var a = AppData()
+        a.cards = [CreditCard(name: "JCB", dueDay: 10, debt: 0, closingDay: 15)]
+        let jcb = """
+        ご利用日,ご利用先,ご利用金額
+        2026/10/01,JCBカード年会費,1375
+        2026/10/03,SUNMART,2000
+        """
+        let rows = StatementParser.parse(jcb).rows
+        #expect(rows[0].kind == .move)
+        let m = StatementParser.match(rows, account: "JCB", a)
+        #expect(m[rows[0].id] == .new)
+        let b = StatementParser.booking(rows[0], m[rows[0].id]!, account: "JCB", topUpFrom: "")
+        #expect(b?.kind == .spend)
+        #expect(b?.toAccount == nil)
+    }
+
+    /// ▲ and △ mark money out; dots can group thousands; a cell that is not
+    /// a figure is reported, not dropped unseen.
+    @Test func markedAndDottedAmountsAreRead() {
+        #expect(StatementParser.readAmount("▲1,000") == -1_000)
+        #expect(StatementParser.readAmount("△500円") == -500)
+        #expect(StatementParser.readAmount("74.700") == 74_700)
+        #expect(StatementParser.readAmount("¥1,280") == 1_280)
+        #expect(StatementParser.readAmount("") == 0)
+        #expect(StatementParser.readAmount("-") == 0)
+        #expect(StatementParser.readAmount("abc") == nil)
+        let bank = """
+        日付,摘要,入出金
+        2026/10/10,ATM,▲10000
+        2026/10/11,Shop,??
+        """
+        let r = StatementParser.parse(bank)
+        #expect(r.rows.map(\.amount) == [-10_000])
+        #expect(r.failures == [3])
+    }
 }

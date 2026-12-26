@@ -52,7 +52,7 @@ Test:
 xcodebuild -project Mochi.xcodeproj -scheme Mochi -destination "platform=iOS Simulator,id=<udid>" test 2>&1 | grep -E "error:|✘|Test run with"
 ```
 
-Chạy với book mẫu, mở thẳng một tab (0 Home · 1 Transactions · 2 Wallet · 3 Belongings · 4 Plan). Chạy test ghi đè sổ của simulator — mở lại với `-demo 1` trước khi nhìn:
+Chạy với book mẫu, mở thẳng một tab (0 Home · 1 Stock · 2 Money · 3 Reports). Chạy test ghi đè sổ của simulator — mở lại với `-demo 1` trước khi nhìn:
 
 ```bash
 xcrun simctl launch <udid> com.hoangtuan.mochi -demo 1 -tab 3

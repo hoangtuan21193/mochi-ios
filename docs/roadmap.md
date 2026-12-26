@@ -1,5 +1,7 @@
 # Roadmap — Mochi thành app tài chính cá nhân đầy đủ
 
+> **Đã thay hướng ngày 2026-12-25** (#56): xem [design/seller-pivot.md](design/seller-pivot.md). Tiếp theo: đọc file xuất từ các sàn khi có file thật, thử đọc ảnh chụp đơn thật, giấy tờ thuế nếu cần. Danh sách dưới là lịch sử.
+
 Ngày chốt danh sách: 2026-09-30 · Căn cứ: [research/2026-09-user-pains.md](research/2026-09-user-pains.md), [research/2026-09-market.md](research/2026-09-market.md) · Thiết kế: canvas "Mochi — Personal finance redesign".
 
 Trạng thái (2026-09-30): **cả 5 phase đã có code trên nhánh `redesign/phase-0`, chưa commit.** Kế hoạch và quyết định: `.planboard/redesign/PLAN.md`, [decisions.md](decisions.md) #12–18.

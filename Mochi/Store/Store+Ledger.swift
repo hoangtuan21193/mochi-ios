@@ -1,8 +1,8 @@
 import Foundation
 import UIKit
+import ImageIO
 
-/// Transactions, the schedules that post them, and the planning pieces that
-/// read them. Every figure is still a `Finance` call; this file only writes.
+/// Transactions and the schedules that post them. Every figure is still a `Finance` call; this file only writes.
 extension Store {
 
     // MARK: - Starting and keeping the ledger
@@ -11,17 +11,16 @@ extension Store {
     /// become the openings and nothing already typed is counted again.
     func startLedgerIfNeeded(today: Date = .now) {
         guard data.ledgerStart == nil else { return }
-        let start = Calendar.current.startOfDay(for: today)
+        let start = Calendar.book.startOfDay(for: today)
         data.ledgerStart = start
-        data.postedThrough = Calendar.current.date(byAdding: .day, value: -1, to: start)
+        data.postedThrough = Calendar.book.date(byAdding: .day, value: -1, to: start)
         if data.transactions == nil { data.transactions = [] }
         if data.spendingCategories == nil { data.spendingCategories = SpendingCategory.defaults }
         data.schemaVersion = max(data.schemaVersion, 2)
         save()
     }
 
-    /// Salary, bills, card payments, plan debits and regular investments
-    /// whose day has come and that are not in the book yet, oldest first.
+    /// Salary, bills, card payments and plan debits whose day has come and that are not in the book yet, oldest first.
     /// Nothing is booked on its own: a schedule is a plan, and a balance moves
     /// only once the user confirms the money moved (decision #40).
     var schedulesToConfirm: [Transaction] {
@@ -29,21 +28,29 @@ extension Store {
     }
 
     /// Books one schedule the user says happened, as the day's transaction.
-    /// Offered again it would be skipped: a schedule books once a day.
+    /// Offered again it would be skipped: an occurrence books once, even
+    /// after its date was corrected (`Finance.scheduleSlackDays`).
     func confirmSchedule(_ t: Transaction) {
-        let cal = Calendar.current
-        guard !transactions.contains(where: { $0.scheduleID == t.scheduleID && cal.isDate($0.date, inSameDayAs: t.date) })
-        else { return }
-        // A regular investment raises what the holding is worth and what has
-        // gone into it; the broker's next statement corrects the value.
-        if t.kind == .move, var invs = data.investments,
-           let ix = invs.firstIndex(where: { $0.name == t.toAccount }) {
-            invs[ix].value += t.amount
-            invs[ix].contributed += t.amount
-            invs[ix].contributedThisYear += t.amount
-            data.investments = invs
-        }
+        guard let id = t.scheduleID, !Finance.isBooked(id, on: t.date, Finance.bookedSchedules(data)) else { return }
         addTransaction(t, applyRules: false)
+    }
+
+    /// Investments left the app, but one paid for while they were in it is
+    /// still in the file with its holding: editing or deleting that payment
+    /// moves the holding by the same (`sign` 1 adds, −1 takes back), so an
+    /// older build reads a book that agrees with itself. Found by the
+    /// schedule's id, never by name; "this year" moves only for a payment
+    /// dated this year.
+    private func applyToInvestment(_ t: Transaction, sign: Int, today: Date = .now) {
+        guard t.kind == .move, let id = t.scheduleID, var invs = data.investments,
+              let ix = invs.firstIndex(where: { $0.id == id }) else { return }
+        let delta = sign * t.amount
+        invs[ix].value = max(0, invs[ix].value + delta)
+        invs[ix].contributed = max(0, invs[ix].contributed + delta)
+        if Calendar.book.isDate(t.date, equalTo: today, toGranularity: .year) {
+            invs[ix].contributedThisYear = max(0, invs[ix].contributedThisYear + delta)
+        }
+        data.investments = invs
     }
 
     // MARK: - Transactions
@@ -62,28 +69,78 @@ extension Store {
         var list = data.transactions ?? []
         list.append(t)
         data.transactions = list
-        log(date: t.date, label: t.merchant.isEmpty ? t.kind.rawValue : t.merchant,
-            detail: t.category, amount: t.amount, kind: t.amount < 0 ? "out" : "in")
+        log(date: t.date, label: logLabel(t), detail: t.category, amount: t.amount, kind: logKind(t))
         save()
     }
 
+    /// A move is between your own places: logged as one, never as money in.
+    private func logKind(_ t: Transaction) -> String { t.kind == .move ? "x" : (t.amount < 0 ? "out" : "in") }
+    private func logLabel(_ t: Transaction) -> String { t.merchant.isEmpty ? t.kind.rawValue : t.merchant }
+
     func updateTransaction(_ t: Transaction) {
         guard var list = data.transactions, let ix = list.firstIndex(where: { $0.id == t.id }) else { return }
+        var t = t
+        // A form opened before the bill was split holds a copy without its
+        // split; saving it must not turn the IOUs into money nobody owes.
+        if t.splitID == nil, t.myShare == nil {
+            t.splitID = list[ix].splitID
+            t.myShare = list[ix].myShare
+        }
+        if t.loanEventID == nil { t.loanEventID = list[ix].loanEventID }
+        let before = list[ix]
+        // The shares were typed against the old bill: a new amount or kind
+        // leaves them adding up to nothing, so the split is taken back and
+        // the editor says so before Save.
+        if let sid = before.splitID, before.amount != t.amount || before.kind != t.kind || t.kind != .spend {
+            unsplit(sid)
+            t.splitID = nil
+            t.myShare = nil
+        }
         list[ix] = t
         data.transactions = list
+        // A loan repayment typed again moves the loan by the difference.
+        if let ev = t.loanEventID, before.amount != t.amount { adjustRepayment(event: ev, to: abs(t.amount)) }
+        // An edited investment payment moves its holding by the difference:
+        // the old figure comes off and the new one goes on, so a later delete
+        // takes back what is there and no more.
+        if before.amount != t.amount || before.date != t.date || before.kind != t.kind {
+            applyToInvestment(before, sign: -1)
+            applyToInvestment(t, sign: 1)
+        }
+        if before.amount != t.amount || before.account != t.account || before.kind != t.kind || before.toAccount != t.toAccount {
+            log(date: t.date, label: logLabel(t), detail: String(localized: "Changed from \(format(before.amount))"),
+                amount: t.amount - before.amount, kind: logKind(t))
+        }
         save()
     }
 
     /// Takes the transaction and anything it created with it: the IOUs of a
-    /// split, and its receipt photo.
+    /// split, what a confirmed investment payment added to the holding, and
+    /// what a loan repayment took off the loan. The book's stored copy is the one undone, so a form
+    /// opened before a split still takes the split's IOUs with it.
     func deleteTransaction(_ t: Transaction) {
+        let t = transactions.first { $0.id == t.id } ?? t
         data.transactions?.removeAll { $0.id == t.id }
-        if let split = t.splitID {
-            data.loans.removeAll { $0.history.contains { $0.id == split } }
-        }
-        if let file = t.receiptFile { deleteReceipt(file) }
+        if let split = t.splitID { unsplit(split) }
+        // A repayment's money is back in the wallet, so the loan is owed again.
+        if let ev = t.loanEventID { adjustRepayment(event: ev, to: nil) }
+        // Its payment raised the holding; without it the holding would stay raised.
+        applyToInvestment(t, sign: -1)
+        // The receipt photo stays: a copy from Earlier copies may bring the
+        // transaction back, and the photo is not in the copy. It goes once
+        // neither the book nor any kept copy refers to it (`pruneReceipts`).
+        log(date: t.date, label: logLabel(t), detail: String(localized: "Deleted"), amount: -t.amount, kind: logKind(t))
         save()
     }
+
+    /// "Looks right" on a row in To review: the guess is taken as it is.
+    /// Does nothing to a row that still has a gap (`Finance.canSettleAsIs`).
+    func settleAsIs(_ t: Transaction) {
+        guard let now = transactions.first(where: { $0.id == t.id }), Finance.canSettleAsIs(now, data) else { return }
+        markReviewed(now)
+    }
+
+    func canSettleAsIs(_ t: Transaction) -> Bool { Finance.canSettleAsIs(t, data) }
 
     func markReviewed(_ t: Transaction, category: String? = nil) {
         var t = t
@@ -93,8 +150,16 @@ extension Store {
     }
 
     /// The rule for this shop or place, applied only where the user left a
-    /// field empty: what they chose always wins over a rule.
+    /// field empty: what they chose always wins over a rule. The mark from
+    /// the last visit comes after it, and only when neither the fixed cost
+    /// nor the category says: written on the spend it would beat both, on an
+    /// Apple Pay tap or a card email with nobody looking.
     func fill(_ t: inout Transaction) {
+        applyRule(to: &t)
+        if t.kind == .spend, Finance.isBusiness(t, data) == nil { t.business = Finance.businessGuess(merchant: t.merchant, data) }
+    }
+
+    private func applyRule(to t: inout Transaction) {
         guard let r = Finance.rule(for: t.merchant, latitude: t.latitude, longitude: t.longitude, data) else { return }
         if t.category.isEmpty, !r.ask { t.category = r.category }
         if t.account.isEmpty, let a = r.account { t.account = a }
@@ -114,33 +179,139 @@ extension Store {
     func bookPurchase(of item: Item) {
         guard !item.cardName.isEmpty, !Finance.isLegacy(item.boughtOn, data) else { return }
         var list = data.transactions ?? []
-        list.append(Transaction(date: item.boughtOn, amount: -item.buyPrice, kind: .asset,
+        list.append(Transaction(date: item.boughtOn, amount: -item.cost, kind: .asset,
                                 account: item.cardName, merchant: item.boughtFrom, note: item.name,
                                 itemID: item.id, receiptFile: item.receiptFile))
         data.transactions = list
     }
 
-    /// Keeps the booked purchase in step with an edited item.
-    func syncPurchase(of item: Item) {
-        guard var list = data.transactions else { bookPurchase(of: item); return }
-        if let ix = list.firstIndex(where: { $0.itemID == item.id && $0.kind == .asset }) {
-            if item.cardName.isEmpty { list.remove(at: ix) } else {
-                list[ix].amount = -item.buyPrice
+    /// Keeps the booked purchase in step with an edited item. An item with
+    /// no purchase booked (an import is records only) gets one only when the
+    /// edit is to what paid or what it cost: fixing its name must not move a
+    /// card's figures.
+    func syncPurchase(of item: Item, was before: Item) {
+        let paymentEdited = item.cardName != before.cardName || item.cost != before.cost
+        if leavesPurchase(item, was: before) {
+            // One part of a purchase the account did not pay for after all:
+            // its share comes off, the other parts stay paid for, and it is a
+            // thing of its own from here.
+            handPurchaseOn(from: before)
+            if let ix = data.items.firstIndex(where: { $0.id == item.id }) { data.items[ix].lotID = nil }
+            return
+        }
+        guard var list = data.transactions else {
+            if paymentEdited { bookPurchase(of: item) }
+            return
+        }
+        // One purchase was paid from one account: naming another on a part
+        // names it for them all.
+        if item.cardName != before.cardName, let lot = item.lotID, bookedPurchase(of: item) != nil {
+            for i in data.items.indices where data.items[i].lotID == lot { data.items[i].cardName = item.cardName }
+        }
+        let lot = lotParts(of: item)
+        if let paid = bookedPurchase(of: item), let ix = list.firstIndex(where: { $0.id == paid.id }) {
+            // Only an edit that cleared the payment takes the purchase out. An
+            // item whose account was deleted under it has an empty name too,
+            // and its purchase stays, as the deleted account's other
+            // transactions do — renaming the item used to drop it.
+            if item.cardName.isEmpty, !before.cardName.isEmpty { list.remove(at: ix) } else {
+                // Parts sold off earlier were paid for by this same purchase.
+                if paymentEdited || lot.count == 1 { list[ix].amount = -paidCost(of: item, changing: false) }
                 list[ix].date = item.boughtOn
-                list[ix].account = item.cardName
-                list[ix].merchant = item.boughtFrom
-                list[ix].note = item.name
+                if !item.cardName.isEmpty { list[ix].account = item.cardName }
+                // The shop and note stay editable on the row (the transaction
+                // editor offers them), so only an edit to the item's own shop
+                // or name is carried over them.
+                if item.boughtFrom != before.boughtFrom { list[ix].merchant = item.boughtFrom }
+                if item.name != before.name { list[ix].note = item.name }
             }
             data.transactions = list
-        } else {
+        } else if paymentEdited {
             bookPurchase(of: item)
         }
     }
 
+    /// The transaction that paid for `item`, whichever part of the purchase
+    /// it is linked to.
+    private func bookedPurchase(of item: Item) -> Transaction? {
+        let ids = Set(lotParts(of: item).map(\.id))
+        return transactions.first { $0.kind == .asset && $0.itemID.map(ids.contains) == true }
+    }
+
+    /// Whether saving clears the account on one part of a booked purchase
+    /// that still has others.
+    private func leavesPurchase(_ item: Item, was before: Item) -> Bool {
+        item.cardName.isEmpty && !before.cardName.isEmpty && lotParts(of: before).count > 1 && bookedPurchase(of: before) != nil
+    }
+
+    /// What one purchase comes to over its parts. `changing`: the account is
+    /// being named for every part. Otherwise a part no account paid for (a
+    /// sheet's) is left out, unless none has one: their account was deleted.
+    private func paidCost(of item: Item, changing: Bool) -> Int {
+        let lot = lotParts(of: item)
+        let paid = lot.filter { !$0.cardName.isEmpty }
+        return (changing || paid.isEmpty ? lot : paid).reduce(0) { $0 + $1.cost }
+    }
+
+    /// What saving the belonging does to the accounts, said before the
+    /// button. Follows `bookPurchase` and `syncPurchase` exactly, so the line
+    /// cannot promise a booking that saving does not make.
+    func purchaseOutcome(of item: Item, was before: Item?, onPlan: Bool = false) -> String {
+        let booked = bookedPurchase(of: item)
+        if item.cardName.isEmpty {
+            if let booked, let before, leavesPurchase(item, was: before) {
+                return booked.purchaseGoesWithItem
+                    ? String(localized: "Its \(format(before.cost)) share of the purchase on \(booked.account) comes out of the book. The other parts stay.")
+                    : String(localized: "The purchase on \(booked.account) stays, for the other parts alone.")
+            }
+            if let booked, before?.cardName.isEmpty == false {
+                return String(localized: "The \(format(-booked.amount)) purchase on \(booked.account) comes out of the book.")
+            }
+            if booked != nil { return String(localized: "Only the record changes. No account moves.") }
+            return onPlan ? String(localized: "The plan pays for it, so no account changes now.")
+                          : String(localized: "No account pays for it, so no account changes.")
+        }
+        let books: Bool
+        if booked != nil {
+            books = true
+        } else if let before {
+            books = (item.cardName != before.cardName || item.cost != before.cost)
+                && !Finance.isLegacy(item.boughtOn, data)
+        } else {
+            books = !Finance.isLegacy(item.boughtOn, data)
+        }
+        guard books else {
+            return Finance.isLegacy(item.boughtOn, data)
+                ? String(localized: "Bought before the book kept transactions: only the record is saved.")
+                : String(localized: "Only the record changes. No account moves.")
+        }
+        let day = item.boughtOn.formatted(.dateTime.day().month(.abbreviated))
+        if booked != nil, let before, lotParts(of: item).count > 1 {
+            let edited = item.cardName != before.cardName || item.cost != before.cost
+            let total = edited ? paidCost(of: item, changing: item.cardName != before.cardName) : -(booked?.amount ?? 0)
+            return String(localized: "\(format(total)) leaves \(item.cardName) on \(day), for every part of this purchase")
+        }
+        return String(localized: "\(format(item.cost)) leaves \(item.cardName) on \(day)")
+    }
+
+    var accountsByOwner: [Finance.OwnerAccounts] { Finance.accountsByOwner(data) }
+    func usualPurchaseAccount(shop: String, owner: String) -> String {
+        Finance.usualPurchaseAccount(shop: shop, owner: owner, data)
+    }
+    func saleAccount(channelName: String) -> String { Finance.saleAccount(channelName: channelName, data) }
+    func costIfSoldNow(_ item: Item, channelName: String) -> Int {
+        Finance.costIfSoldNow(item, channelName: channelName, data)
+    }
+
     /// Turns a line of a receipt into a belonging: the item, and the
     /// transaction that paid for it switched from spend to asset.
-    func makeBelonging(from t: Transaction, name: String, worth: Int, points: Int, toResell: Bool) -> Item {
-        var item = Item(name: name, boughtOn: t.date, buyPrice: -t.amount, boughtFrom: t.merchant,
+    /// `linePrice`: the receipt line the item is. When the receipt paid for
+    /// more than that line, only the line becomes the asset and the rest is
+    /// kept as a spend of its own (`Finance.receiptSplit`) — the other things
+    /// bought were still spending, and are not the item's cost.
+    func makeBelonging(from t: Transaction, name: String, worth: Int, points: Int, toResell: Bool, linePrice: Int? = nil) -> Item {
+        let share = Finance.receiptSplit(total: -t.amount, line: linePrice)
+        var item = Item(name: name, boughtOn: t.date, buyPrice: share.item, boughtFrom: t.merchant,
                         cardName: t.account, pointsEarned: points, estimatedPrice: worth,
                         plannedChannel: data.channels.first?.name ?? "")
         item.receiptFile = t.receiptFile
@@ -152,38 +323,61 @@ extension Store {
         tx.kind = .asset
         tx.itemID = item.id
         tx.category = ""
+        tx.amount = -share.item
+        // A belonging needs no category, so only a missing figure keeps it
+        // in To review.
+        if tx.amount != 0 { tx.needsReview = false }
+        var rest: Transaction?
+        if share.rest > 0 {
+            var r = t
+            r.id = UUID().uuidString
+            r.amount = -share.rest
+            r.note = String(localized: "The rest of the receipt with \(name)")
+            // The photo stays with the belonging: deleting this spend must
+            // not take the item's receipt with it.
+            r.receiptFile = nil
+            r.needsReview = r.needsReview || r.category.isEmpty
+            if let paid = t.foreignAmount, t.amount != 0 {
+                // The foreign figure shared the same way, cents kept.
+                let part = (paid * Double(share.item) / Double(-t.amount) * 100).rounded() / 100
+                tx.foreignAmount = part
+                r.foreignAmount = paid - part
+            }
+            rest = r
+        }
         var list = data.transactions ?? []
+        let isNew = !list.contains { $0.id == t.id }
         if let ix = list.firstIndex(where: { $0.id == t.id }) { list[ix] = tx } else { list.append(tx) }
+        if let rest { list.append(rest) }
         data.transactions = list
+        if isNew { log(date: tx.date, label: name, detail: tx.merchant, amount: tx.amount, kind: "out") }
+        if let rest { log(date: rest.date, label: rest.merchant.isEmpty ? name : rest.merchant, detail: rest.category, amount: rest.amount, kind: "out") }
         save()
         return item
     }
 
-    // MARK: - Splitting a bill
+    // MARK: - Bills split before sharing left the app
 
-    /// Keeps your share as spending and turns everyone else's into money owed
-    /// to you, one IOU per person, all linked back to this bill.
-    func split(_ t: Transaction, myShare: Int, others: [(name: String, amount: Int)]) {
-        var t = t
-        let splitID = UUID().uuidString
-        t.myShare = myShare
-        t.splitID = splitID
-        for o in others where o.amount > 0 {
-            if let ix = data.loans.firstIndex(where: { $0.person == o.name && $0.direction > 0 && $0.currency == "JPY" }) {
-                data.loans[ix].amount += o.amount
-                data.loans[ix].history.insert(LoanEvent(id: splitID, date: t.date, title: t.merchant, amount: format(o.amount)), at: 0)
-            } else {
-                data.loans.append(Loan(person: o.name, direction: 1, amount: o.amount, currency: "JPY",
-                                       history: [LoanEvent(id: splitID, date: t.date, title: t.merchant, amount: format(o.amount))]))
-            }
+    /// Takes back exactly what one split added to each person: their share
+    /// off what they owe and its line off their history. A person's loan goes
+    /// only when that share was all there was to it — money lent before the
+    /// split stays owed.
+    func unsplit(_ splitID: String) {
+        for ix in data.loans.indices.reversed() {
+            guard let e = data.loans[ix].history.firstIndex(where: { $0.id == splitID }) else { continue }
+            let event = data.loans[ix].history[e]
+            // Books from before `value` kept only the printed figure.
+            let share = event.value ?? Int(event.amount.filter(\.isNumber)) ?? 0
+            data.loans[ix].history.remove(at: e)
+            data.loans[ix].amount = max(0, data.loans[ix].amount - share)
+            if data.loans[ix].amount == 0 && data.loans[ix].history.isEmpty { data.loans.remove(at: ix) }
         }
-        if var list = data.transactions, let ix = list.firstIndex(where: { $0.id == t.id }) {
-            list[ix] = t
-            data.transactions = list
-        } else {
-            addTransaction(t, applyRules: false)
-        }
-        save()
+    }
+
+    /// Who shares a split bill, as its IOUs say.
+    func splitPeople(_ t: Transaction) -> [String] {
+        guard let id = (transactions.first { $0.id == t.id } ?? t).splitID else { return [] }
+        return data.loans.filter { $0.history.contains { $0.id == id } }.map(\.person)
     }
 
     // MARK: - Categories and rules
@@ -197,14 +391,27 @@ extension Store {
     }
 
     func deleteSpendingCategory(_ c: SpendingCategory) {
-        var list = spendingCategories
-        list.removeAll { $0.id == c.id }
-        data.spendingCategories = list
-        if var txs = data.transactions {
-            for i in txs.indices where txs[i].category == c.name { txs[i].category = "" }
-            data.transactions = txs
+        keepingMarks {
+            var list = spendingCategories
+            list.removeAll { $0.id == c.id }
+            data.spendingCategories = list
+            if var txs = data.transactions {
+                for i in txs.indices where txs[i].category == c.name { txs[i].category = "" }
+                data.transactions = txs
+            }
+        }
+        // A rule left naming the category would settle Apple Pay taps under a
+        // name that no longer exists, so they would never reach To review.
+        if var rs = data.rules {
+            for i in rs.indices where rs[i].category == c.name { rs[i].category = "" }
+            rs.removeAll { $0.category.isEmpty && $0.account == nil && !$0.ask && $0.belongingOver == nil }
+            data.rules = rs
         }
         save()
+    }
+
+    func rulesUsing(spendingCategory name: String) -> Int {
+        rules.filter { $0.category == name }.count
     }
 
     var rules: [Rule] { data.rules ?? [] }
@@ -232,32 +439,25 @@ extension Store {
     }
 
     /// A category chosen for the same shop this many times is worth a rule.
+    /// A shop a rule already covers is not offered one: a place rule matches
+    /// by where, not by name, so the name alone would miss it and the rule
+    /// would be offered twice.
     func suggestedRule(for merchant: String) -> Rule? {
         guard !merchant.isEmpty, Finance.rule(for: merchant, data) == nil else { return nil }
-        let same = transactions.filter { $0.merchant == merchant && !$0.category.isEmpty }
+        let key = Finance.searchKey(merchant).letters
+        if !key.isEmpty, rules.contains(where: { !$0.placeName.isEmpty && Finance.searchKey($0.placeName).letters == key }) { return nil }
+        let atShop = transactions.filter { $0.merchant == merchant }
+        if atShop.contains(where: { t in
+            t.latitude != nil && t.longitude != nil
+                && Finance.rule(for: t.merchant, latitude: t.latitude, longitude: t.longitude, data) != nil
+        }) { return nil }
+        let same = atShop.filter { !$0.category.isEmpty }
         guard same.count >= 3, let top = Dictionary(grouping: same, by: \.category).max(by: { $0.value.count < $1.value.count }),
               top.value.count >= 3 else { return nil }
         return Rule(contains: merchant, category: top.key)
     }
 
-    // MARK: - Plan
-
-    var goals: [Goal] { data.goals ?? [] }
-    func saveGoal(_ g: Goal) {
-        var list = goals
-        if let ix = list.firstIndex(where: { $0.id == g.id }) { list[ix] = g } else { list.append(g) }
-        data.goals = list
-        save()
-    }
-    func deleteGoal(_ g: Goal) { data.goals?.removeAll { $0.id == g.id }; save() }
-
-    func setBudget(_ category: String, limit: Int) {
-        var list = data.budgets ?? []
-        list.removeAll { $0.category == category }
-        if limit > 0 { list.append(BudgetLine(category: category, limit: limit)) }
-        data.budgets = list
-        save()
-    }
+    // MARK: - Settings
 
     func answerStillUsing(_ r: Recurring, keep: Bool) {
         var r = r
@@ -265,15 +465,6 @@ extension Store {
         if !keep { r.active = false }
         updateRecurring(r)
     }
-
-    var investments: [Investment] { data.investments ?? [] }
-    func saveInvestment(_ i: Investment) {
-        var list = investments
-        if let ix = list.firstIndex(where: { $0.id == i.id }) { list[ix] = i } else { list.append(i) }
-        data.investments = list
-        save()
-    }
-    func deleteInvestment(_ i: Investment) { data.investments?.removeAll { $0.id == i.id }; save() }
 
     func setRate(_ code: String, _ rate: Double) {
         var r = data.rates ?? [:]
@@ -292,10 +483,12 @@ extension Store {
 
     // MARK: - Figures the new screens read
 
-    var thisMonth: DateInterval { Calendar.current.dateInterval(of: .month, for: .now)! }
+    var thisMonth: DateInterval { Calendar.book.dateInterval(of: .month, for: .now)! }
+    /// How many of this month's spends a rule filled in and still stand as it set them.
+    func ruleUsesThisMonth(_ rule: Rule) -> Int { Finance.ruleUses(rule, in: thisMonth, data) }
     var lastMonth: DateInterval {
-        let start = Calendar.current.date(byAdding: .month, value: -1, to: thisMonth.start)!
-        return Calendar.current.dateInterval(of: .month, for: start)!
+        let start = Calendar.book.date(byAdding: .month, value: -1, to: thisMonth.start)!
+        return Calendar.book.dateInterval(of: .month, for: start)!
     }
     func spending(in interval: DateInterval) -> Int { Finance.spending(data, in: interval) }
     func spendingByCategory(in interval: DateInterval) -> [Finance.Share] { Finance.spendingByCategory(data, in: interval) }
@@ -313,16 +506,15 @@ extension Store {
     }
     /// Pay period is a choice only when there is a payday to count from.
     var spendingPeriods: [Finance.SpendingPeriod] {
-        Finance.salary(data) == nil ? [.month, .year] : Finance.SpendingPeriod.allCases
+        Finance.payday(data) == nil ? [.month, .year] : Finance.SpendingPeriod.allCases
     }
     func flow(in interval: DateInterval) -> Finance.Flow { Finance.flow(data, in: interval) }
     func transactions(in interval: DateInterval?, filter: Finance.TransactionFilter = .all, search: String = "") -> [Transaction] {
         Finance.transactions(data, in: interval, filter: filter, search: search)
     }
-    var budget: Finance.BudgetStatus { Finance.budget(data) }
-    var goalsMonthly: Int { Finance.goalsMonthly(data) }
-    var goalsSaved: Int { Finance.goalsSaved(data) }
-    var goalsTarget: Int { Finance.goalsTarget(data) }
+    /// What the Apple Pay or card email automation last booked, for
+    /// Settings › Automatic capture to say whether its setup works.
+    func captureStatus(_ source: TransactionSource) -> Finance.CaptureStatus { Finance.captureStatus(source, data) }
     var belongingsMonthlyCost: Int { Finance.belongingsMonthlyCost(data) }
 
     /// A month's real cost said the right way round: something worth more
@@ -338,13 +530,16 @@ extension Store {
         cost < 0 ? String(localized: "+\(format(-cost))/mo") : String(localized: "\(format(cost))/mo")
     }
     var belongingsWorth: Int { Finance.belongingsWorth(data) }
-    var belongingsPaid: Int { Finance.belongingsPaid(data) }
     func realCostPerMonth(_ item: Item) -> Int? { Finance.realCostPerMonth(item) }
     var subscriptions: [Recurring] { Finance.subscriptions(data).sorted { Finance.nextOccurrence($0, after: .now) < Finance.nextOccurrence($1, after: .now) } }
     var subscriptionsMonthly: Int { Finance.subscriptionsMonthly(data) }
     func recurringDue(month: Date) -> [Finance.RecurringDue] { Finance.recurringDue(data, month: month) }
+    /// The calendar: each fixed item on the day its money moves, from whichever month it was typed for.
+    func recurringCalendar(month: Date) -> [Int: [Finance.RecurringDue]] { Finance.recurringCalendar(data, month: month) }
+    var pausedRecurring: [Recurring] { Finance.pausedRecurring(data) }
     func recurringTotals(month: Date) -> Finance.RecurringTotals { Finance.recurringTotals(recurringDue(month: month)) }
-    var investmentsValue: Int { Finance.investmentsValue(data) }
+    func cashAfterPlan(sale: SaleRecord, plan: Installment) -> Int { Finance.cashAfterPlan(sale: sale, plan: plan, today: .now) }
+    func balanceAdjustment(for wallet: Wallet, typed: Int) -> Int { Finance.balanceAdjustment(for: wallet, typed: typed, data) }
     func place(near lat: Double, _ lon: Double) -> Finance.Place? { Finance.place(near: lat, lon, data) }
 
     // MARK: - Receipts on disk
@@ -367,6 +562,40 @@ extension Store {
         return name
     }
 
+    /// The same, joined under or over an earlier part of the receipt, with
+    /// the drawing and the JPEG made off the main thread: a full camera photo
+    /// takes long enough to stall Check and save while it is typed in.
+    /// The earlier part's file is left for the caller to delete.
+    func saveReceipt(_ image: UIImage, joining earlier: String?, earlierAbove: Bool) async -> String? {
+        guard let folder = receiptsDirectory else { return nil }
+        let earlierURL = earlier.map { folder.appendingPathComponent($0) }
+        return await Task.detached(priority: .userInitiated) { () -> String? in
+            var photo = image
+            if let earlierURL, let first = UIImage(contentsOfFile: earlierURL.path) {
+                photo = earlierAbove ? ReceiptReader.stacked(first, image) : ReceiptReader.stacked(image, first)
+            }
+            guard let jpeg = photo.jpegData(compressionQuality: 0.7) else { return nil }
+            let name = "\(UUID().uuidString).jpg"
+            do { try jpeg.write(to: folder.appendingPathComponent(name), options: .atomic) } catch { return nil }
+            return name
+        }.value
+    }
+
+    /// A receipt photo made small on the way off the disk, off the main
+    /// thread: Check and save draws a thumbnail and a side picture, and
+    /// decoding the full camera JPEG on every redraw made typing lag.
+    func receiptImage(_ name: String, maxPixels: Int) async -> UIImage? {
+        guard let url = receiptsDirectory?.appendingPathComponent(name) else { return nil }
+        return await Task.detached(priority: .userInitiated) { () -> UIImage? in
+            guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+            let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                            kCGImageSourceCreateThumbnailWithTransform: true,
+                                            kCGImageSourceShouldCacheImmediately: true,
+                                            kCGImageSourceThumbnailMaxPixelSize: maxPixels]
+            return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary).map(UIImage.init(cgImage:))
+        }.value
+    }
+
     func receiptImage(_ name: String) -> UIImage? {
         guard let url = receiptsDirectory?.appendingPathComponent(name) else { return nil }
         return UIImage(contentsOfFile: url.path)
@@ -377,6 +606,36 @@ extension Store {
     func deleteReceipt(_ name: String) {
         guard let url = receiptsDirectory?.appendingPathComponent(name) else { return }
         try? FileManager.default.removeItem(at: url)
+    }
+
+    /// Drops receipt photos that nothing can show again: not this book, not
+    /// a kept copy (daily, timed or the unreadable rescue), since a restore
+    /// brings back the rows but not the photos. A photo less than a day old
+    /// is left alone: Check and save keeps it before its spend is booked.
+    /// Taken once a day, with the daily copy, off the main thread.
+    func pruneReceipts() {
+        guard !loadFailed, let folder = receiptsDirectory,
+              let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return }
+        let inUse = Set((data.transactions ?? []).compactMap(\.receiptFile) + data.items.compactMap(\.receiptFile))
+        let rescues = ((try? FileManager.default.contentsOfDirectory(atPath: support.path)) ?? [])
+            .filter { $0.hasPrefix("mochi.unreadable") }.map { support.appendingPathComponent($0) }
+        let copies = backups.map(\.url) + rescues
+        let cutoff = Date.now.addingTimeInterval(-86_400)
+        Task.detached(priority: .utility) {
+            let fm = FileManager.default
+            let names = ((try? fm.contentsOfDirectory(atPath: folder.path)) ?? [])
+                .filter { $0.hasSuffix(".jpg") && !inUse.contains($0) }
+            guard !names.isEmpty else { return }
+            let blobs = copies.compactMap { try? Data(contentsOf: $0) }
+            for name in names {
+                let url = folder.appendingPathComponent(name)
+                guard let made = (try? fm.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date,
+                      made < cutoff else { continue }
+                let key = Data(name.utf8)
+                if blobs.contains(where: { $0.range(of: key) != nil }) { continue }
+                try? fm.removeItem(at: url)
+            }
+        }
     }
 
     var receiptFiles: [URL] {

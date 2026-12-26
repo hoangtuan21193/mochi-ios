@@ -28,6 +28,17 @@ struct BuyAdviceTests {
         return a
     }
 
+    /// 11,000 × 0.7% is 76.99… in floating point: the advice takes the fee
+    /// the sale will record (77), not one a yen short.
+    @Test func adviceTakesTheFeeTheSaleRecords() {
+        var a = book()
+        a.channels = [SalesChannel(name: "Rakuma", rate: 0.7)]
+        let advice = Finance.buyAdvice(sellFor: 11_000, channel: "Rakuma", postage: 0, shop: "", target: 0, a)
+        let item = Item(name: "x", boughtOn: .now, buyPrice: 0, cardName: "", estimatedPrice: 11_000, plannedChannel: "Rakuma")
+        #expect(advice.fee == Finance.commission(item, channelName: "Rakuma", a))
+        #expect(advice.fee == 77)
+    }
+
     @Test func theMostToPayStillMakesTheTargetWithPoints() {
         let a = book()
         let advice = Finance.buyAdvice(sellFor: 240_000, channel: "Mercari", postage: 1_500,
@@ -41,6 +52,19 @@ struct BuyAdviceTests {
         #expect(atMax.cash == 1_500)
         #expect(atMax.points == 8_512)
         #expect(atMax.total == 10_012)
+    }
+
+    /// A ¥1,200 guess: the fee, postage and withdrawal eat more than the sale,
+    /// so no price reaches ¥10,000 and the held ¥0 is not an answer.
+    @Test func aSaleTooSmallForTheTargetHasNoPrice() {
+        let advice = Finance.buyAdvice(sellFor: 1_200, channel: "Mercari", postage: 1_500,
+                                       shop: "MapCamera", target: 10_000, book())
+        #expect(!advice.reachable)
+        #expect(advice.maxPrice == 0)
+        #expect(advice.net == -620)
+        let enough = Finance.buyAdvice(sellFor: 240_000, channel: "Mercari", postage: 1_500,
+                                       shop: "MapCamera", target: 10_000, book())
+        #expect(enough.reachable)
     }
 
     @Test func aDearerAskLosesTheGapLessItsPoints() {

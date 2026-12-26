@@ -1,5 +1,7 @@
 # Mochi để làm gì
 
+> **Từ 2026-12-25** Mochi là app quản lý bán hàng (#56). Câu hỏi 4, 5, 6 đứng đầu, rồi tới 1, 2, 7. Câu 3 (tiêu thêm được bao nhiêu) không còn trên màn nào. Phần dưới giữ nguyên làm bối cảnh. Đặc tả: [design/seller-pivot.md](design/seller-pivot.md).
+
 Viết từ câu chuyện của người dùng đầu tiên (chủ app và vợ), 2026-10-01. Ghi chép đầy đủ: [research/2026-10-interview.md](research/2026-10-interview.md). Mọi tính năng phải trả lời được: *nó giúp câu hỏi nào dưới đây?*
 
 ## Người dùng

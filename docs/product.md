@@ -4,35 +4,28 @@ Câu chuyện người dùng và các câu hỏi app phải trả lời: [why.md
 
 ## Vấn đề
 
-Người sống ở Nhật mua đồ (thường bằng thẻ tín dụng, có khi trả góp 0%) rồi bán lại trên Mercari, Rakuma, MapCamera… Tiền bị chia ra nhiều chỗ — ngân hàng, số dư marketplace, điểm PayPay/Rakuten, nợ thẻ, kế hoạch trả góp — nên câu hỏi đơn giản "tháng này có trả nổi không?" không có ai trả lời.
-
-Google Sheet cũ ghi được từng món, nhưng không biết thẻ nào đóng sổ ngày nào, không tách điểm khỏi tiền, không dự báo.
+Người ở Nhật mua đồ rồi bán lại trên Mercari, Yahoo!フリマ, Rakuma, Amazon, eBay. Tiền hàng trả bằng nhiều thẻ của nhiều người, tiền bán nằm ở số dư của sàn, phí và ship mỗi nơi một khác. Không chỗ nào trả lời: **tháng này lãi hay lỗ, còn hàng gì, có đủ tiền cho kỳ thẻ tới không?**
 
 ## Người dùng
 
-- Một hộ (vợ chồng, chung một sổ), ở Nhật, tiền yên; có khoản vay/cho vay bằng đồng với người thân. Sau này lên App Store cho người ở nước khác: nơi bán, phí, tiền tệ đều do người dùng cài.
-- Hai ngân hàng trở lên, nhiều thẻ trừ vào những ngân hàng khác nhau; chuyển tiền giữa tài khoản để thẻ trừ được.
-- Mua–bán khoảng 100 món mỗi năm, mỗi món 10–30 man; dùng một thời gian rồi bán.
-- Tự gõ số dư từ ngân hàng và sao kê thẻ — app không kết nối ngân hàng.
+- Người bán cá nhân và cửa hàng nhỏ, một mình hoặc vợ chồng chung một sổ. Mỗi món thường chỉ có một cái, giá mua mỗi lần một khác.
+- Bán ở nhiều nơi; nơi bán, phí, tiền tệ đều do người dùng cài.
+- Nhiều thẻ, nhiều chủ thẻ, trừ vào những ngân hàng khác nhau.
 
 ## Goals
 
-- Trả lời **"Tôi có trả nổi không?"** bằng chữ: ngày nào thiếu, thiếu bao nhiêu, **ở tài khoản nào**, phải chuyển bao nhiêu từ đâu.
-- Tách **4 con số** không bao giờ gộp: tiền mặt, an toàn để tiêu, dòng tiền tháng, tài sản ròng.
-- Biết từng món: giá mua, giá bán ước tính, lời/lỗ nếu bán bây giờ (tính cả phí và điểm) — và lời thật khi đã bán; tổng lời theo tháng, theo năm.
-- Nhập được Google Sheet cũ mà không nhân đôi dữ liệu.
-- Không bao giờ mất sổ: backup cục bộ mỗi ngày, book cũ luôn mở được.
+- Ghi một lần mua hoặc một lần bán trong một màn, không phải cuộn.
+- Lãi ròng theo tháng, năm và từng nơi bán, đã trừ phí, ship và chi phí chung.
+- Biết còn gì trong kho, vốn bao nhiêu, món nào chưa đăng, món nào nằm quá 90 ngày.
+- Biết thẻ sắp trừ bao nhiêu, **ở tài khoản nào** thiếu, chuyển bao nhiêu từ đâu.
+- Không bao giờ mất sổ: backup mỗi ngày, sổ cũ luôn mở được.
 
 ## Non-goals
 
-- Kết nối ngân hàng / thẻ / marketplace tự động.
-- Gợi ý đầu tư.
-- Gợi ý "món nào nên bán".
-- Tự lấy giá thị trường từ marketplace (không có API công khai). App chỉ gợi ý từ sổ, hoặc mở trang tìm kiếm cho người dùng tự xem.
+- Budget, mục tiêu tiết kiệm, đầu tư, tiền cho vay (#56).
+- Đăng nhập hay kết nối sàn, ngân hàng, thẻ. Đăng bán từ app.
+- Giấy tờ thuế (chưa làm).
 - AI qua API trả phí; chỉ Foundation Models trong máy.
-
-Đã từng là non-goal, giờ đã làm: iCloud chia sẻ sổ (#17), dark mode (#15), giao dịch và phân loại chi tiêu (#12).
-- Đặt tên loại hàng trong UI — sổ chỉ chứa *item*, category là của người dùng.
 
 ## Nguyên tắc sản phẩm
 
@@ -44,19 +37,16 @@ Google Sheet cũ ghi được từng món, nhưng không biết thẻ nào đón
 | **Nói điều sẽ xảy ra trước nút bấm** | Form kết thúc bằng dòng preview; thao tác phá huỷ qua alert. |
 | **Control chỉ khi có lựa chọn** | Không menu một mục; nói kết quả bằng chữ. |
 
-## 5 tab — chia theo câu hỏi
+## 4 tab và nút ⊕
 
-Mỗi con số sống ở **đúng một** màn hình.
+| Tab | Trả lời | Nội dung chính |
+|---|---|---|
+| **Home** | "Tháng này lãi bao nhiêu, cần làm gì?" | lãi tháng, To do, thẻ sắp trừ, tiền đang có, kho |
+| **Stock** | "Còn gì, đã bán gì?" | In stock (chưa đăng / đã đăng / quá 90 ngày) · Sold · Mine |
+| **Money** | "Tiền ở đâu, nợ bao nhiêu?" | Accounts · Transactions · Cards and plans · Fixed costs |
+| **Reports** | "Lãi từ đâu, chi vào đâu?" | Profit (tháng, năm, từng nơi bán) · Expenses (business / personal) |
 
-| Tab | Thì | Trả lời | Nội dung chính |
-|---|---|---|---|
-| **Home** | tương lai | "Tiêu được bao nhiêu tới horizon?" | Safe to spend (headline), Scan / Type / To review, nơi đang đứng, Coming up + shortfall, budget còn lại, tile net worth |
-| **Transactions** | hiện tại / quá khứ | "Tiền đã đi đâu?" | danh sách + filter + tìm, To review; segment Spending: category, cửa hàng, 6 tháng |
-| **Wallet** | hiện tại | "Có bao nhiêu, nợ bao nhiêu?" | net worth + biểu đồ, tài khoản, điểm, thẻ, trả góp, People, đầu tư |
-| **Belongings** | hiện tại | "Tôi đang giữ gì, tốn bao nhiêu một tháng?" | status, kỳ, 9 kiểu sắp xếp, tìm, chi phí thật / tháng, worth, bảo hành |
-| **Plan** | kế hoạch | "Kỳ lương này còn bao nhiêu, để dành được gì?" | Budget kỳ lương, Goals, Recurring (mọi khoản cố định, list/lịch) |
-
-Quét hoá đơn không là tab: Home (Scan receipt), Transactions (nút scan), widget, Control Center, Action button, Siri. Settings (bánh răng Home) chỉ còn cấu hình: Rules, Categories, Notifications, Household, Your data, Ask Mochi.
+⊕ nổi trên cả bốn tab: **Buy**, **Sell**, Add an expense, Scan a receipt. Settings mở từ bánh răng ở Home.
 
 ## Thuật ngữ
 
@@ -71,7 +61,10 @@ Quét hoá đơn không là tab: Home (Scan receipt), Transactions (nút scan), 
 | **Instalment** | kế hoạch trả góp (分割), thường 0% |
 | **Recurring** | lương, tiền nhà, subscription — số tiền + ngày + trả bằng ví/thẻ nào |
 | **Channel** | nơi bán: phí % (tiền) hoặc bonus % (điểm) |
-| **Keeping** | item giữ lại dùng, loại khỏi mọi dự báo bán |
+| **Stock** | đồ mua để bán, chưa bán |
+| **Mine** | đồ giữ lại dùng (`Item.keep`), ngoài kho và ngoài lãi lỗ |
+| **Business / Personal** | dấu trên một khoản chi: có trừ vào lãi hay không |
+| **Awaiting payout** | đã bán, sàn chưa trả tiền (chỉ khi theo dõi từng đơn) |
 | **Horizon** | Safe to spend nhìn tới đâu: 30 ngày, 60 ngày, hoặc ngày lương |
 | **Safety buffer** | tiền cố ý giữ lại, trừ khỏi Safe to spend |
 | **Snapshot** | ảnh chụp cash + tài sản ròng mỗi tháng — lịch sử duy nhất |
@@ -80,4 +73,4 @@ Quét hoá đơn không là tab: Home (Scan receipt), Transactions (nút scan), 
 
 - UI nguồn tiếng Anh; tiếng Việt và tiếng Nhật qua `Localizable.xcstrings`.
 - Đổi ngôn ngữ có hiệu lực lần mở app sau.
-- Tiền tệ hiển thị đổi được; khoản vay có thể bằng đồng (VND) và **không** vào 4 con số.
+- Tiền tệ hiển thị đổi được.

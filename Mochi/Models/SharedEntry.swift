@@ -5,8 +5,8 @@ import Foundation
 /// writes the book itself: two processes writing one file is how a book gets
 /// lost, and the app may be open behind the sheet. Compiled into both targets.
 struct SharedEntry: Codable, Identifiable, Equatable {
-    /// Why it was bought — the same choice Add a belonging offers, plus a
-    /// spend for something that is not kept as a belonging at all.
+    /// Why it was bought: to sell, to keep, or a spend for something that is
+    /// not followed as a thing at all.
     enum Purpose: String, Codable, CaseIterable { case sell, use, spend }
 
     var id: String = UUID().uuidString
@@ -25,10 +25,11 @@ struct SharedEntry: Codable, Identifiable, Equatable {
 struct ShareSnapshot: Codable, Equatable {
     /// Wallets first, then cards — the order every account picker uses.
     var accounts: [String]
+    /// The same accounts under whose they are, when the book has more than
+    /// one person's. nil in a snapshot written before this was kept.
+    var people: [Person]? = nil
     /// A shop as `Item.boughtFrom` writes it → the account it was last paid from.
     var lastAccount: [String: String]
-    /// Shops whose last belonging was bought to sell, so the sheet starts on "To sell" there.
-    var resellShops: [String]
     /// Every shop name in the book, so a page's "メルカリ" lands on the book's "Mercari".
     var shops: [String]
     /// A link already in the book → what came from it, so sharing it twice says so.
@@ -36,6 +37,12 @@ struct ShareSnapshot: Codable, Equatable {
     var lookUpListings: Bool
     /// `Currency` raw value (its symbol), as `AppData.currency` stores it.
     var currency: String
+
+    struct Person: Codable, Equatable {
+        /// nil for accounts whose owner is no longer in the book.
+        var name: String?
+        var accounts: [String]
+    }
 
     struct Known: Codable, Equatable {
         var name: String

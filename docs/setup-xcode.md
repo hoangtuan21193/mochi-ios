@@ -33,11 +33,14 @@ Simulator chạy được ngay. Máy thật cần team và ba capability. Làm m
 - **Bật cờ mà chưa có entitlement iCloud thì app crash** khi chạm CloudKit — hai thứ đi cùng nhau.
 - Chưa bật cờ → `CloudSync.isEnabled` false, Household nói "not invited yet", không gọi mạng.
 
-## 4. Apple Pay → To review (người dùng tự làm trên máy)
+## 4. Apple Pay → Mochi tự ghi (người dùng tự làm trên máy)
 
-1. Shortcuts → Automation → + → **Transaction** (Wallet) → chọn thẻ → Run immediately.
-2. Action: **Log an Apple Pay payment** (Mochi). Amount = Amount, Merchant = Merchant, Card = Card.
-3. Mỗi lần chạm Apple Pay: giao dịch vào To review, luật tự điền category.
+iOS không cho app tự tạo automation, nên bước này làm tay một lần.
+
+1. Shortcuts → Automation → + → **Wallet** (trước iOS 26 tên là **Transaction**) → chọn mọi thẻ → **Run Immediately** (không phải "Run After Confirmation"). Tắt "Notify When Run" nếu không muốn thông báo.
+2. New Blank Automation → Add Action → Mochi → **Add an Apple Pay spend**. Gán từng ô từ Shortcut Input (bấm ô → Shortcut Input → bấm bong bóng lần hai để chọn trường): **Amount** = Amount, **Merchant** = Merchant, **Card** = Card or Pass. Ô **Wallet transaction** = Shortcut Input chỉ là dự phòng: khi đưa vào ô chữ, giao dịch Wallet có thể chỉ còn tên shop, nên thiếu Amount thì mọi lần chạm vào To review ¥0. iOS 27 chỉ hiện các trường đó khi khối **Receive** ở đầu shortcut chỉ nhận **Transactions**. Để **Ask me** tắt.
+3. Mỗi lần chạm Apple Pay (thanh toán tại quầy; mua online và trong app không kích hoạt automation): Mochi ghi ngay với category và thẻ nó đã học. Chỉ chi tiêu ở shop mới, thẻ chưa khớp, rule "ask every time" hoặc không có số tiền mới vào To review — chọn một lần ở đó, lần sau tự ghi.
+4. Action cũ còn "Ask me" bật thì sẽ hỏi category mỗi lần: mở automation, tắt Ask me.
 
 ## 5. Kiểm tra
 

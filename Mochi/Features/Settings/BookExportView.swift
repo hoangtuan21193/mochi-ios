@@ -20,7 +20,7 @@ struct BookExportView: View {
                 shareURL = store.exportBookFile(groups: groups)
             }
             .disabled(groups.isEmpty)
-            HelpText("Open the file on another iPhone and Mochi asks which parts to take, and whether to replace or merge them.")
+            HelpText("Open the file on another device and Mochi asks which parts to take, and whether to replace or merge them.")
         }
         .sheet(item: $shareURL) { ShareSheet(items: [$0]) }
     }
@@ -30,7 +30,7 @@ struct BookExportView: View {
     }
 
     private func detail(_ g: BookGroup) -> Text? {
-        guard let n = BookTransfer.count(g, in: store.data) else { return Text("Currency, language, fees, what Home counts") }
+        guard let n = BookTransfer.count(g, in: store.data) else { return Text("Currency, language, postage and alerts") }
         return Text("\(n) in the book")
     }
 

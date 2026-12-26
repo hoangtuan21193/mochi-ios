@@ -6,12 +6,11 @@
 
 | Con số | Hàm | Công thức | Ở đâu |
 |---|---|---|---|
-| **Cash now** | `cashNow` | Σ `balance(of:)` = số mở + Σ ảnh hưởng giao dịch (không điểm) | Home → Accounts |
-| **Safe to spend** | `safeToSpend(_:horizon:)` | cash + thu chắc chắn trước horizon − thẻ − trả góp − bill trả bằng tiền mặt trước horizon − `safetyBuffer` − tiền goals để dành tháng này | Home (headline) |
+| **Cash now** | `cashNow` | Σ `balance(of:)` = số mở + Σ ảnh hưởng giao dịch (không điểm) | Money › Accounts |
+| **Safe to spend** | `safeToSpend(_:horizon:)` | cash + thu chắc chắn trước horizon − thẻ − trả góp − bill trả bằng tiền mặt trước horizon − `safetyBuffer` | không màn nào (#36) |
 | **Monthly cash flow** | `monthlyCashFlow(_:month:)` | lương + lãi bán đã chốt − bill − living estimate − phí trả góp; + Δcash / Δnet worth thật từ snapshot | **chưa màn hình nào** — xem [decisions.md](decisions.md) |
-| **Net worth** | `netWorth` | cash + stock theo giá bán + khoản cho vay (yên) − sao kê thẻ − unbilled − gốc trả góp − khoản vay (yên) + đầu tư (giá trị gõ từ broker) | Home tile → Net worth |
+| **Net worth** | `netWorth` | cash + stock theo giá bán + tiền sàn chưa trả + điểm dùng ở đâu cũng được − sao kê thẻ − unbilled − gốc trả góp | Money › Accounts → Net worth |
 
-- Khoản vay bằng **đồng (VND) nằm ngoài cả bốn**.
 - Recurring tương lai (tiền nhà năm sau) **không** là nợ.
 
 ## Item & bán hàng
@@ -98,19 +97,29 @@ Mỗi kỳ trả là một event có ngày trong dự báo — tổng không bao
 - `history(months:)`: điểm của biểu đồ Net worth; số dư chỉ ở tháng có snapshot.
 - `snapshot`: `CashSnapshot` (cash, cardDebt, installmentDebt, netWorth).
 
+## Bán hàng: lãi lỗ — `Finance+Business.swift`
+
+| Hàm | Ý nghĩa |
+|---|---|
+| `businessResult(_:in:)`, `(_:for:)` | bán − hàng − phí − ship − chi phí bán hàng = lãi ròng; điểm và khoản chưa phân loại đi kèm, không cộng vào |
+| `isBusiness` | dấu của khoản chi → khoản cố định → category; `nil` = chưa nói |
+| `businessByMonth`, `channelResults`, `bestAndWorstTrades` | 12 tháng, từng nơi bán (trước chi phí chung), món lãi / lỗ nhất |
+| `stage`, `awaitingPayout` | bước của một đơn đang theo dõi; tiền sàn chưa trả |
+| `stock`, `stockSummary`, `sellerToDo` | lọc kho, tổng kho, việc cần làm trên Home |
+| `split(_:selling:)` | tách k trong n cái, chia tiền theo tỉ lệ, không mất đồng lẻ |
+
 ## Sổ giao dịch — `Finance+Ledger.swift`
 
 | Nhóm | Hàm | Ghi chú |
 |---|---|---|
 | Số dư | `effect(on:)`, `balance(of:)`, `isLegacy` | giao dịch trước `ledgerStart` không tính (số mở đã chứa nó) |
-| Lịch | `duePostings(_:through:)` | lương, bill, trả thẻ (`payFrom`), trả góp (`payFrom`), tích luỹ đầu tư; khoá `scheduleID@ngày` |
+| Lịch | `duePostings(_:through:)` | lương, bill, trả thẻ (`payFrom`), trả góp (`payFrom`); khoá `scheduleID@ngày` |
 | Chi tiêu | `spending`, `spendingByCategory`, `spendingByMerchant`, `monthlySpending` | spend tính `myShare` nếu chia; refund trừ lại; move/asset/income không là chi tiêu |
 | | `belongingBuys` | mua đồ — hiện riêng, **không** trong Spending |
 | Danh sách | `transactions(_:in:filter:search:)` | nơi duy nhất lọc/sắp giao dịch |
-| Kế hoạch | `payPeriod`, `budget`, `monthlySetAside`, `goalsMonthly` | kỳ lương = ngày lương → trước ngày lương sau |
+| Kỳ | `payPeriod` | kỳ lương = ngày lương → trước ngày lương sau |
 | Belongings | `monthsHeld`, `realCostPerMonth`, `belongingsMonthlyCost` | (mua − bán ròng hoặc worth) / tháng; `nil` dưới 1 tháng |
 | Subscription | `subscriptions`, `monthlyEquivalent`, `nextOccurrence` | năm → /12 |
-| Đầu tư | `investmentsValue`, `investmentsContributed` | NISA: 3.600.000/năm, 18.000.000 trọn đời |
 | Luật, nơi chốn | `rule(for:latitude:longitude:)`, `place(near:)`, `convert` | nơi chốn chỉ từ giao dịch đã có toạ độ |
 
 Parser (hàm thuần, có test): `ReceiptParser.parse` (chữ OCR → `ReceiptDraft`), `StatementParser.parse` + `match` (CSV → dòng + trùng / đã có / trả thẻ).

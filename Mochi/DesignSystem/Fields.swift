@@ -4,27 +4,200 @@ import SwiftUI
 
 /// The capsule text field used by every form in the app. Wrap any field, or
 /// use the convenience init for a plain TextField with proper-noun-safe input.
+///
+/// A filled field keeps its name: once there is a value, `label` sits small
+/// at the top of the capsule. A placeholder alone vanished on the first digit,
+/// and a card's "26" beside its "15" no longer said which was the payment
+/// day and which the closing day — swapping them moves every statement.
 struct FormField<V: View>: View {
-    @ViewBuilder var field: V
+    var label: String? = nil
+    var filled = false
+    var field: V
+    @Environment(\.floatingLabelHidden) private var labelHidden
+
+    init(label: String? = nil, filled: Bool = false, @ViewBuilder field: () -> V) {
+        self.label = label
+        self.filled = filled
+        self.field = field()
+    }
+
     var body: some View {
-        field.font(Organic.body)
-            .padding(.horizontal, Organic.Space.l).frame(minHeight: 44)
-            .background(Organic.n100, in: RoundedRectangle(cornerRadius: Organic.rSmall, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Organic.rSmall, style: .continuous).stroke(Organic.n400, lineWidth: Organic.stroke))
+        let shown = filled && !labelHidden ? label : nil
+        VStack(alignment: .leading, spacing: 0) {
+            if let shown {
+                Text(verbatim: shown).font(Organic.meta).foregroundStyle(Organic.n600).lineLimit(1)
+                    .accessibilityHidden(true)
+            }
+            field.font(Organic.body)
+        }
+        .padding(.horizontal, Organic.Space.l)
+        .padding(.vertical, shown == nil ? 0 : 5)
+        .frame(minHeight: 44)
+        .background(Organic.n100, in: RoundedRectangle(cornerRadius: Organic.rSmall, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Organic.rSmall, style: .continuous).stroke(Organic.n400, lineWidth: Organic.stroke))
+    }
+}
+
+/// A menu in a field's capsule: the chosen value, cut at the end when long,
+/// and the small down chevron every menu shows, so it does not read as a
+/// text field. For a choice sitting in a row of fields (Buy advice's Buy at
+/// and Sell on), or on its own line under its `label`, as a filled text field
+/// shows one (Buy's Paid with); `DropdownPill` is the same menu
+/// standing alone.
+struct MenuField<Items: View>: View {
+    var label: String? = nil
+    /// Already a `Text`: a shop's name as often as one of the app's words.
+    let value: Text
+    @ViewBuilder var items: () -> Items
+    var body: some View {
+        // The whole capsule is the menu's label, name and padding included:
+        // with the menu inside the capsule only the value's line took a tap.
+        Menu {
+            // A menu opened over the keyboard is laid out as if it were not
+            // there, and its last rows could never be scrolled out from under
+            // it. A tap gesture beside a menu never hears the tap; its rows
+            // appearing do.
+            Group { items() }.onAppear { KeyboardDismiss.now() }
+        } label: {
+            FormField {
+                HStack(spacing: Organic.Space.s) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        if let label {
+                            Text(verbatim: label).font(Organic.meta).foregroundStyle(Organic.n600).lineLimit(1)
+                        }
+                        value.lineLimit(1).truncationMode(.tail)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.down").font(Organic.glyph).foregroundStyle(Organic.n500)
+                }
+                .padding(.vertical, label == nil ? 0 : 5)
+            }
+            .contentShape(Rectangle())
+        }
+        .foregroundStyle(Organic.text)
+        .accessibilityLabel(label.map { Text(verbatim: $0) } ?? value)
+        .accessibilityValue(label == nil ? Text(verbatim: "") : value)
     }
 }
 
 extension FormField where V == AnyView {
     /// A text field. Autocorrect is off: model names, shops and lenders are
-    /// proper nouns the keyboard "fixes" into nonsense.
-    init(_ placeholder: LocalizedStringKey, text: Binding<String>, numeric: Bool = false, decimal: Bool = false) {
-        self.init {
+    /// proper nouns the keyboard "fixes" into nonsense. The placeholder is
+    /// resolved here so its first words can become the floating label;
+    /// `label` overrides them. `capitalises: false` is for a product's name:
+    /// "iPhone 15" and "α7 IV" are typed as they are written, and a capital
+    /// the keyboard adds ("IPhone") has to be taken out by hand. A shop or a
+    /// person keeps the capital.
+    init(_ placeholder: String.LocalizationValue, text: Binding<String>, numeric: Bool = false, decimal: Bool = false,
+         label: String.LocalizationValue? = nil, capitalises: Bool = true) {
+        let resolved = String(localized: placeholder)
+        self.init(label: label.map { String(localized: $0) } ?? floatingLabel(fromPlaceholder: resolved),
+                  filled: !text.wrappedValue.isEmpty) {
             AnyView(
-                TextField(placeholder, text: text)
+                TextField(resolved, text: text)
                     .keyboardType(numeric ? .numberPad : (decimal ? .decimalPad : .default))
                     .autocorrectionDisabled()
+                    .textInputAutocapitalization(capitalises ? nil : .never)
             )
         }
+    }
+}
+
+/// What a filled field is called, read off its placeholder: the words before
+/// an example in brackets or a dash — "Paid on day (26)" is "Paid on day",
+/// "Unit (shots, %) — optional" is "Unit". A placeholder that is only an
+/// example ("0", "¥") names nothing, and gets no label.
+func floatingLabel(fromPlaceholder placeholder: String) -> String? {
+    var s = placeholder
+    for cut in [" (", "（", "(", " — ", " – "] {
+        if let r = s.range(of: cut) { s = String(s[..<r.lowerBound]) }
+    }
+    s = s.trimmingCharacters(in: .whitespaces)
+    return s.contains(where: \.isLetter) ? s : nil
+}
+
+/// Set where a `FieldLabel` already names the field from outside: a second,
+/// floating copy of the same word inside the capsule says nothing new.
+private struct FloatingLabelHiddenKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var floatingLabelHidden: Bool {
+        get { self[FloatingLabelHiddenKey.self] }
+        set { self[FloatingLabelHiddenKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// The fields inside are named by a `FieldLabel` above them.
+    func floatingLabelHidden() -> some View { environment(\.floatingLabelHidden, true) }
+}
+
+/// A whole number typed into the capsule: a day of the month, a count of
+/// payments, business days — or, with `digits:`, a run of digits kept as
+/// text (a card's last four, where "0123" must keep its zero). Binds to the
+/// value, so a view never filters typed text for digits; full-width digits
+/// from a Japanese keyboard count, anything else is dropped, and no more
+/// than `count` digits are kept. Out-of-range values are not clamped: the
+/// form says what is wrong under the field (`dayOfMonth(_:)`).
+struct NumberField: View {
+    let placeholder: String
+    let label: String?
+    let count: Int
+    @Binding var digits: String
+    @State private var text = ""
+
+    /// A number. Blank is nil; nothing is written while the field is blank,
+    /// so an empty day does not turn into a default the moment it is touched.
+    init(_ placeholder: String.LocalizationValue, value: Binding<Int?>, count: Int = 2,
+         label: String.LocalizationValue? = nil) {
+        self.init(placeholder, digits: Binding(get: { value.wrappedValue.map(String.init) ?? "" },
+                                               set: { value.wrappedValue = Int($0) }),
+                  count: count, label: label)
+    }
+
+    /// Digits kept as typed, leading zeros and all.
+    init(_ placeholder: String.LocalizationValue, digits: Binding<String>, count: Int,
+         label: String.LocalizationValue? = nil) {
+        let resolved = String(localized: placeholder)
+        self.placeholder = resolved
+        self.label = label.map { String(localized: $0) } ?? floatingLabel(fromPlaceholder: resolved)
+        self.count = count
+        self._digits = digits
+    }
+
+    var body: some View {
+        FormField(label: label, filled: !text.isEmpty) {
+            TextField(placeholder, text: $text)
+                .keyboardType(.numberPad)
+                .autocorrectionDisabled()
+        }
+        .onAppear { text = digits }
+        .onChange(of: text) { _, typed in
+            let clean = Self.digitsOnly(typed, count: count)
+            if clean != typed { text = clean; return }
+            if clean != digits { digits = clean }
+        }
+        .onChange(of: digits) { _, external in
+            // Written from outside (a reset, a plan read back): show it. Typing
+            // lands here too, but then the text already says the same number.
+            if Int(external) != Int(text) || external.isEmpty != text.isEmpty { text = external }
+        }
+    }
+
+    /// The digits of what was typed or pasted, at most `count` of them.
+    static func digitsOnly(_ typed: String, count: Int) -> String {
+        var out = ""
+        for ch in typed {
+            switch ch {
+            case "0"..."9": out.append(ch)
+            case "０"..."９": out.append(Character(UnicodeScalar(ch.unicodeScalars.first!.value - 0xFF10 + 0x30)!))
+            default: continue
+            }
+            if out.count == count { break }
+        }
+        return out
     }
 }
 
@@ -121,7 +294,7 @@ struct SearchDock: View {
 /// sets from the book and the share extension from its snapshot.
 struct MoneyField: View {
     /// What the number is in. `.book` is the book's currency; `.currency` for
-    /// a loan kept in another one; `.suffix("pt")` for points; `.none` for a
+    /// a receipt in another one; `.suffix("pt")` for points; `.none` for a
     /// plain count.
     enum Unit { case book, currency(Currency), suffix(String), none }
 
@@ -129,6 +302,9 @@ struct MoneyField: View {
     /// `placeholder` is a plain `String`, so the translation has to be looked
     /// up here rather than handed to SwiftUI to look up later.
     let placeholder: String
+    /// Shown small at the top of the capsule once a figure is in it
+    /// (`FormField`); from the placeholder unless given.
+    let label: String?
     /// Held as a `Double` so a foreign figure keeps its cents; the `Int`
     /// inits round, and with `fractionDigits` 0 nothing but whole numbers
     /// can be typed anyway.
@@ -151,25 +327,29 @@ struct MoneyField: View {
     @State private var focused = false
 
     init(_ placeholder: String.LocalizationValue, value: Binding<Int?>, unit: Unit = .book,
-         prominent: Bool = false, alignment: TextAlignment = .leading, style: Style = .field) {
+         prominent: Bool = false, alignment: TextAlignment = .leading, style: Style = .field,
+         label: String.LocalizationValue? = nil) {
         self.init(exact: placeholder,
                   value: Binding(get: { value.wrappedValue.map(Double.init) },
                                  set: { value.wrappedValue = $0.map { Int($0.rounded()) } }),
-                  unit: unit, fractionDigits: 0, prominent: prominent, alignment: alignment, style: style)
+                  unit: unit, fractionDigits: 0, prominent: prominent, alignment: alignment, style: style, label: label)
     }
 
     /// A figure with a fractional part — what was paid in another currency.
     init(_ placeholder: String.LocalizationValue, value: Binding<Double>, unit: Unit = .book, fractionDigits: Int,
-         prominent: Bool = false, alignment: TextAlignment = .leading, style: Style = .field) {
+         prominent: Bool = false, alignment: TextAlignment = .leading, style: Style = .field,
+         label: String.LocalizationValue? = nil) {
         self.init(exact: placeholder,
                   value: Binding(get: { value.wrappedValue == 0 ? nil : value.wrappedValue },
                                  set: { value.wrappedValue = $0 ?? 0 }),
-                  unit: unit, fractionDigits: fractionDigits, prominent: prominent, alignment: alignment, style: style)
+                  unit: unit, fractionDigits: fractionDigits, prominent: prominent, alignment: alignment, style: style,
+                  label: label)
     }
 
     private init(exact placeholder: String.LocalizationValue, value: Binding<Double?>, unit: Unit, fractionDigits: Int,
-                 prominent: Bool, alignment: TextAlignment, style: Style) {
+                 prominent: Bool, alignment: TextAlignment, style: Style, label: String.LocalizationValue?) {
         self.placeholder = String(localized: placeholder)
+        self.label = label.map { String(localized: $0) } ?? floatingLabel(fromPlaceholder: self.placeholder)
         self._value = value
         self.unit = unit
         self.fractionDigits = fractionDigits
@@ -179,17 +359,18 @@ struct MoneyField: View {
     }
 
     init(_ placeholder: String.LocalizationValue, value: Binding<Int>, unit: Unit = .book,
-         prominent: Bool = false, alignment: TextAlignment = .leading, style: Style = .field) {
+         prominent: Bool = false, alignment: TextAlignment = .leading, style: Style = .field,
+         label: String.LocalizationValue? = nil) {
         self.init(placeholder,
                   value: Binding(get: { value.wrappedValue == 0 ? nil : value.wrappedValue },
                                  set: { value.wrappedValue = $0 ?? 0 }),
-                  unit: unit, prominent: prominent, alignment: alignment, style: style)
+                  unit: unit, prominent: prominent, alignment: alignment, style: style, label: label)
     }
 
     var body: some View {
         Group {
             switch style {
-            case .field: FormField { row }
+            case .field: FormField(label: label, filled: !text.isEmpty) { row }
             case .hero:
                 HStack(alignment: .center, spacing: Organic.Space.s) {
                     row
@@ -202,10 +383,13 @@ struct MoneyField: View {
         .onChange(of: text) { _, typed in
             let normalised = MoneyExpression.normalise(typed, fractionDigits: fractionDigits)
             let shown = MoneyExpression.display(normalised)
-            // Re-grouping changes the text, which fires this again with `shown`.
-            if shown != typed { text = shown; return }
+            // The value is written before the text is regrouped, not on the
+            // second pass the regrouping fires: SwiftUI can drop that pass when
+            // keystrokes arrive together, and the field then showed ¥3,480
+            // while ¥348 was bound.
             let result = MoneyExpression.evaluateExact(normalised).map(rounded)
             if result != value { value = result }
+            if shown != typed { text = shown }
         }
         .onChange(of: value) { _, external in
             // A chip ("Full", "No fee") or a reset wrote the number from outside;
@@ -447,7 +631,7 @@ struct MoneyKeypadField: UIViewRepresentable {
     @Binding var text: String
     @Binding var focused: Bool
     var decimal = false
-    var font: UIFont
+    var font: Organic.UIType
     var alignment: TextAlignment
     var onOperator: (String) -> Void
     var onEquals: () -> Void
@@ -464,10 +648,7 @@ struct MoneyKeypadField: UIViewRepresentable {
         field.setContentHuggingPriority(.defaultLow, for: .horizontal)
         field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
-        let coordinator = context.coordinator
-        field.inputAccessoryView = OperatorKeyRow(
-            onOperator: { coordinator.parent.onOperator($0) },
-            onEquals: { coordinator.parent.onEquals() })
+        context.coordinator.field = field
         return field
     }
 
@@ -480,7 +661,7 @@ struct MoneyKeypadField: UIViewRepresentable {
         // test with the on-screen pad or the Paste button instead.
         if field.text != text { field.text = text }
         field.placeholder = placeholder
-        field.font = font
+        field.font = font.font(for: context.environment.dynamicTypeSize)
         field.textAlignment = alignment == .trailing ? .right : (alignment == .center ? .center : .left)
     }
 
@@ -488,10 +669,70 @@ struct MoneyKeypadField: UIViewRepresentable {
 
     final class Coordinator: NSObject, UITextFieldDelegate {
         var parent: MoneyKeypadField
-        init(parent: MoneyKeypadField) { self.parent = parent }
+        var operatorRow: OperatorKeyRow?
+        weak var field: UITextField?
+        /// Set while the field is giving the keyboard up. UIKit announces the
+        /// pad's way out before the field stops being first responder, and
+        /// reloading the input views then brought the pad straight back, over
+        /// the screen behind a sheet already closed.
+        private var isLeaving = false
+
+        init(parent: MoneyKeypadField) {
+            self.parent = parent
+            super.init()
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(keyboardWillChange(_:)),
+                name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
+        }
+
         @objc func changed(_ field: UITextField) { parent.text = field.text ?? "" }
-        func textFieldDidBeginEditing(_ textField: UITextField) { parent.focused = true }
+        /// The row is made when the field is first typed in, not with it: the
+        /// first `UIInputView` makes UIKit open its keyboard window, and doing
+        /// that while SwiftUI was still laying out a page with a field on it
+        /// (an item open beside the list as the app starts) never came back.
+        func textFieldShouldBeginEditing(_ textField: UITextField) -> Bool {
+            if operatorRow == nil {
+                let row = OperatorKeyRow(onOperator: { [weak self] in self?.parent.onOperator($0) },
+                                         onEquals: { [weak self] in self?.parent.onEquals() })
+                operatorRow = row
+                textField.inputAccessoryView = row
+            }
+            return true
+        }
+        func textFieldDidBeginEditing(_ textField: UITextField) { isLeaving = false; parent.focused = true }
+        func textFieldShouldEndEditing(_ textField: UITextField) -> Bool { isLeaving = true; return true }
         func textFieldDidEndEditing(_ textField: UITextField) { parent.focused = false }
+
+        /// The operator row belongs on top of the number pad. With a hardware
+        /// keyboard, or the pad hidden, UIKit still docks the accessory on its
+        /// own at the foot of the screen, over the tab bar; so the row is taken
+        /// off whenever the frame UIKit reports is no taller than the row
+        /// (plus the slim shortcut bar a hardware keyboard keeps), and put back
+        /// when a real pad comes up.
+        @objc func keyboardWillChange(_ note: Notification) {
+            guard !isLeaving, let field, field.isFirstResponder, let row = operatorRow,
+                  let end = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
+                  let screen = field.window?.screen.bounds else { return }
+            let visible = max(0, screen.maxY - end.minY)
+            // Nothing left on screen is the pad being dragged away, not a
+            // hardware keyboard, which still docks the row: reloading here
+            // brought the pad back up under the finger.
+            guard visible > 0 else { return }
+            let rowHeight = field.inputAccessoryView == nil ? 0 : row.bounds.height
+            let pad = visible - rowHeight
+            let wantsRow = pad > Self.softwarePadMinimum
+            if wantsRow, field.inputAccessoryView == nil {
+                field.inputAccessoryView = row
+                field.reloadInputViews()
+            } else if !wantsRow, field.inputAccessoryView != nil {
+                field.inputAccessoryView = nil
+                field.reloadInputViews()
+            }
+        }
+
+        /// Taller than a hardware keyboard's shortcut bar, shorter than any
+        /// number pad, on phone or iPad.
+        private static let softwarePadMinimum: CGFloat = 120
     }
 }
 
@@ -499,9 +740,18 @@ struct MoneyKeypadField: UIViewRepresentable {
 /// in the keyboard's key style, spread evenly across the width, floating
 /// `Keypad.lift` above the number pad. Every colour is a dynamic `UIColor`,
 /// so a dark keyboard gets a dark row without the app knowing.
+///
+/// Where a phone's number pad sits narrow in a wide window (a foldable's
+/// inner screen) the row is held to the pad's width and centred over it, and
+/// a key that puts the pad away joins it: stretched over the whole width the
+/// five keys were 190 pt each, and nothing on the pad said how to close it.
+/// An iPad draws its full keyboard, with its own dismiss key, across the
+/// window, so the row spans it there as before.
 final class OperatorKeyRow: UIInputView {
     private let onOperator: (String) -> Void
     private let onEquals: () -> Void
+    private var capWidth: NSLayoutConstraint?
+    private var hideKey: UIButton?
 
     init(onOperator: @escaping (String) -> Void, onEquals: @escaping () -> Void) {
         self.onOperator = onOperator
@@ -522,16 +772,30 @@ final class OperatorKeyRow: UIInputView {
         addSubview(panel)
 
         let keys = MoneyExpression.operatorGlyphs + ["="]
-        let stack = UIStackView(arrangedSubviews: keys.map(makeKey))
+        let hide = makeKey("")
+        hide.setTitle(nil, for: .normal)
+        hide.setImage(UIImage(systemName: "keyboard.chevron.compact.down",
+                              withConfiguration: UIImage.SymbolConfiguration(font: k.keyFont)), for: .normal)
+        hide.tintColor = .label
+        hide.accessibilityLabel = String(localized: "Hide keyboard")
+        hide.isHidden = true
+        hideKey = hide
+        let stack = UIStackView(arrangedSubviews: keys.map(makeKey) + [hide])
         stack.axis = .horizontal
         stack.distribution = .fillEqually
         stack.spacing = k.gap
         stack.translatesAutoresizingMaskIntoConstraints = false
         panel.addSubview(stack)
 
+        // Full width, unless `capWidth` holds it to the pad's.
+        let fill = panel.widthAnchor.constraint(equalTo: widthAnchor, constant: -2 * k.margin)
+        fill.priority = .defaultHigh
+        let cap = panel.widthAnchor.constraint(lessThanOrEqualToConstant: k.rowMaxWidth)
+        capWidth = cap
         NSLayoutConstraint.activate([
-            panel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: k.margin),
-            panel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -k.margin),
+            fill,
+            panel.centerXAnchor.constraint(equalTo: centerXAnchor),
+            panel.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: k.margin),
             panel.topAnchor.constraint(equalTo: topAnchor),
             panel.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -k.lift),
             stack.leadingAnchor.constraint(equalTo: panel.leadingAnchor, constant: k.margin),
@@ -542,6 +806,17 @@ final class OperatorKeyRow: UIInputView {
     }
 
     required init?(coder: NSCoder) { fatalError("OperatorKeyRow is built in code") }
+
+    /// Decided by the width the row is given, each time it is laid out, so
+    /// folding or unfolding with the pad up puts the row right.
+    override func layoutSubviews() {
+        let k = Organic.Keypad.self
+        let narrowPad = traitCollection.userInterfaceIdiom == .phone
+            && bounds.width > k.rowMaxWidth + 2 * k.margin
+        if capWidth?.isActive != narrowPad { capWidth?.isActive = narrowPad }
+        if hideKey?.isHidden == narrowPad { hideKey?.isHidden = !narrowPad }
+        super.layoutSubviews()
+    }
 
     private func makeKey(_ title: String) -> UIButton {
         let k = Organic.Keypad.self
@@ -557,8 +832,9 @@ final class OperatorKeyRow: UIInputView {
         key.layer.shadowOpacity = 0.3
         key.layer.shadowOffset = CGSize(width: 0, height: 1)
         key.layer.shadowRadius = 0
+        // `=` and the hide key both settle the sum and put the pad away.
         key.addAction(UIAction { [weak self] _ in
-            title == "=" ? self?.onEquals() : self?.onOperator(title)
+            title == "=" || title.isEmpty ? self?.onEquals() : self?.onOperator(title)
         }, for: .touchUpInside)
         key.addAction(UIAction { _ in key.backgroundColor = k.keyPressed }, for: .touchDown)
         key.addAction(UIAction { _ in key.backgroundColor = k.key },
@@ -576,6 +852,39 @@ struct SuggestionBox<Content: View>: View {
         VStack(spacing: 0) { content }
             .background(Organic.n100, in: RoundedRectangle(cornerRadius: Organic.rSmall, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Organic.rSmall, style: .continuous).stroke(Organic.n400, lineWidth: Organic.stroke))
+    }
+}
+
+/// A date in a form: its name on the left as a `FieldLabel`, as a
+/// `ChipPicker` that has become a dropdown draws "Category" or "Paid with"
+/// beside it, and the system's compact picker on the right.
+/// Every screen used to draw this its own way — a hand-built `Text` in
+/// `value` and `n700`, or `DatePicker`'s own label — so two forms side by
+/// side disagreed. `latest` caps the range (a sale cannot be dated tomorrow).
+struct DateRow: View {
+    let label: LocalizedStringKey
+    @Binding var selection: Date
+    var components: DatePickerComponents = .date
+    var latest: Date? = nil
+    init(_ label: LocalizedStringKey, selection: Binding<Date>,
+         components: DatePickerComponents = .date, latest: Date? = nil) {
+        self.label = label; self._selection = selection
+        self.components = components; self.latest = latest
+    }
+    var body: some View {
+        HStack(spacing: Organic.Space.l) {
+            FieldLabel(label)
+            Spacer(minLength: 0)
+            Group {
+                if let latest {
+                    DatePicker(selection: $selection, in: ...latest, displayedComponents: components) { Text(label) }
+                } else {
+                    DatePicker(selection: $selection, displayedComponents: components) { Text(label) }
+                }
+            }
+            .labelsHidden()
+        }
+        .frame(minHeight: 44)
     }
 }
 

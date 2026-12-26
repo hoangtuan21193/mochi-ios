@@ -13,11 +13,15 @@ extension Store {
     /// `force`. Typed rates for a currency the source has are replaced: a
     /// typed rate stays on the spend it was typed for. False when off or
     /// offline; the rates already kept stay as they were.
+    /// On the main actor: the request suspends, and the rates are written
+    /// and saved where every other change to the book is made.
     @discardableResult
-    func refreshRates(force: Bool = false) async -> Bool {
+    @MainActor
+    func refreshRates(force: Bool = false, timeout: TimeInterval = 60) async -> Bool {
         guard lookUpRates, force || Finance.ratesDue(data, now: .now) else { return false }
         let base = currency.code
-        guard let (body, _) = try? await URLSession.shared.data(from: ExchangeRates.url(base: base)),
+        let request = URLRequest(url: ExchangeRates.url(base: base), timeoutInterval: timeout)
+        guard let (body, _) = try? await URLSession.shared.data(for: request),
               let fetched = ExchangeRates.parse(body, base: base) else { return false }
         // The book may have changed currency while the request was out.
         guard currency.code == base else { return false }
@@ -28,9 +32,10 @@ extension Store {
     }
 
     /// The rate for `code`, looked up first when the book has none yet.
-    func rate(for code: String) async -> Double? {
+    @MainActor
+    func rate(for code: String, timeout: TimeInterval = 60) async -> Double? {
         if let r = data.rates?[code] { return r }
-        await refreshRates(force: true)
+        await refreshRates(force: true, timeout: timeout)
         return data.rates?[code]
     }
 }

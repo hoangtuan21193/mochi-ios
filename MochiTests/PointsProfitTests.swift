@@ -28,6 +28,31 @@ struct PointsProfitTests {
         #expect(Finance.summary(a, for: .year(2026)).profit == -45_266)
     }
 
+    /// A trade-in pays points: confirming it at the planned price changes no
+    /// figure, and its points never turn into cash profit or money brought in.
+    @Test func aPointSaleConfirmedKeepsItsPointsOutOfCash() {
+        var a = AppData()
+        a.channels = [SalesChannel(name: "MapCamera", rate: 10, isPoints: true)]
+        a.defaultShippingFee = 0
+        var body = Item(name: "Body", boughtOn: Self.day(2026, 3, 1), buyPrice: 200_000, cardName: "",
+                        pointsEarned: 2_000, estimatedPrice: 190_000, plannedChannel: "MapCamera")
+        a.items = [body]
+        let planned = Finance.trade(body, a)
+        #expect(planned.cash == -200_000)
+        #expect(planned.points == 2_000 + 209_000)
+
+        let net = Finance.netProceeds(body, channelName: "MapCamera", price: 190_000, a)
+        body.sale = SaleRecord(price: 190_000, channel: "MapCamera", net: net, date: Self.day(2026, 6, 1))
+        a.items = [body]
+        let sold = Finance.trade(body, a)
+        #expect(sold == planned)
+        #expect(Finance.realizedProfit(body, a) == -200_000)
+        let summary = Finance.summary(a, for: .year(2026))
+        #expect(summary.profit == -200_000)
+        #expect(summary.revenue == 0)
+        #expect(Finance.realizedSalesProfit(a, in: DateInterval(start: Self.day(2026, 1, 1), end: Self.day(2027, 1, 1))) == -200_000)
+    }
+
     @Test func pointsThatBuyAnythingAreInNetWorthAndShopPointsAreNot() {
         var a = AppData()
         a.wallets = [Wallet(name: "Bank", balance: 100_000)]
@@ -65,13 +90,9 @@ struct PointsProfitTests {
         let kept = Item(name: "Chair", keep: true, boughtOn: Self.day(2026, 3, 1), buyPrice: 50_000, cardName: "",
                         estimatedPrice: 30_000, plannedChannel: "Mercari")
         a.items = [lens, kept]
-        let o = Finance.resaleOutlook(a)
+        let o = Finance.stockSummary(a)
         // Only the lens is for sale: 230,000 less 10% and postage is 206,000.
-        #expect(o.paid == 200_000)
-        #expect(o.pointsBack == 8_000)
-        #expect(o.wouldBring == 206_000)
-        #expect(o.ifAllSold.cash == 6_000)
-        #expect(o.ifAllSold.points == 8_000)
-        #expect(o.ifAllSold.total == 14_000)
+        #expect(o.cost == 200_000 && o.wouldBring == 206_000 && o.units == 1)
+        #expect(Finance.trade(lens, a) == .init(cash: 6_000, points: 8_000))
     }
 }

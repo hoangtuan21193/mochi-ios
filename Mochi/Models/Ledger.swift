@@ -26,6 +26,11 @@ struct ImportBatch: Identifiable, Codable, Hashable {
     /// they stood before*, so undo can put them back exactly. Optional: no
     /// batch written before this existed has the key.
     var updatedItems: [Item]? = nil
+    /// The same items as this import wrote them. Undo puts one back only
+    /// while it still reads this way: an item sold again, re-valued or edited
+    /// since keeps what was done to it. Optional: older batches have no key,
+    /// and their items go back as before.
+    var writtenItems: [Item]? = nil
 
     /// Items this import added. Overwrites are counted on their own, because
     /// "3 of 5 still in the book" is about items that were added.

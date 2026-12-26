@@ -26,24 +26,41 @@ struct ScanView: View {
     let typeInstead: () -> Void
     /// Close: out of capture, or back to the part already read.
     let close: () -> Void
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         ZStack {
             Organic.Camera.bg.ignoresSafeArea()
             if camera.state == .running {
-                CameraPreview(session: camera.session).ignoresSafeArea()
+                CameraPreview(camera: camera).ignoresSafeArea()
                 outlines.ignoresSafeArea()
             }
-            VStack(spacing: 0) {
-                topBar
-                ViewfinderCorners()
-                    .stroke(Organic.Camera.frame, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                    .overlay { unavailable }
-                    // About a receipt's shape at arm's length, never wider than the screen allows.
-                    .frame(maxWidth: 300, maxHeight: 470)
-                    .padding(.horizontal, 44).padding(.vertical, Organic.Space.l)
-                    .frame(maxHeight: .infinity)
-                tray
+            if sizeClass == .regular {
+                // A wide screen (an iPad, a foldable's inner screen): the tray
+                // is a column beside the picture, as Check and save puts the
+                // receipt beside its fields. Under it, a band across a wide
+                // screen squeezed the corners into the middle.
+                HStack(spacing: 0) {
+                    VStack(spacing: 0) {
+                        topBar
+                        viewfinder
+                            // A receipt's shape, as tall as the screen allows.
+                            .aspectRatio(300.0 / 470.0, contentMode: .fit)
+                            .padding(Organic.Space.card)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                    sideTray
+                }
+            } else {
+                VStack(spacing: 0) {
+                    topBar
+                    viewfinder
+                        // About a receipt's shape at arm's length, never wider than the screen allows.
+                        .frame(maxWidth: 300, maxHeight: 470)
+                        .padding(.horizontal, 44).padding(.vertical, Organic.Space.l)
+                        .frame(maxHeight: .infinity)
+                    tray
+                }
             }
         }
         .foregroundStyle(Organic.Camera.ink)
@@ -64,7 +81,7 @@ struct ScanView: View {
         HStack {
             CameraRoundButton(symbol: continuing ? "chevron.left" : "xmark", label: continuing ? "Back" : "Close", action: close)
             Spacer(minLength: Organic.Space.m)
-            CameraPill(text: "Read on this iPhone", symbol: "lock")
+            CameraPill(text: "Read on your device", symbol: "lock")
             Spacer(minLength: Organic.Space.m)
             if camera.hasTorch {
                 CameraRoundButton(symbol: camera.torchOn ? "bolt.fill" : "bolt", label: "Flash", on: camera.torchOn) { camera.toggleTorch() }
@@ -119,38 +136,21 @@ struct ScanView: View {
         .animation(.easeOut(duration: 0.15), value: camera.used)
     }
 
+    private var viewfinder: some View {
+        ViewfinderCorners()
+            .stroke(Organic.Camera.frame, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+            .overlay { unavailable }
+    }
+
     private var tray: some View {
-        let found = store.foundFields(camera.draft)
-        return VStack(alignment: .leading, spacing: Organic.Space.l) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Found on this receipt").font(Organic.title)
-                Spacer()
-                Text(verbatim: status(found.isEmpty)).font(Organic.caption).foregroundStyle(Organic.Camera.quiet)
-            }
-            if continuing {
-                Text("Now the rest of the receipt. It is joined to the part already read.")
-                    .font(Organic.caption).foregroundStyle(Organic.Camera.quiet)
-            }
-            if found.isEmpty {
-                Text(camera.state == .running ? "Hold the receipt inside the corners" : "Nothing read yet")
-                    .font(Organic.value).foregroundStyle(Organic.Camera.quiet)
-                    .frame(minHeight: 34, alignment: .leading)
-            } else {
-                FlowRow(spacing: Organic.Space.m) {
-                    ForEach(found) { f in FoundChip(label: label(f.kind), value: f.value) }
-                }
-                // The shutter keeps this reading as it stands (decision #34).
-                Text("Press when it is right: this is what gets saved. The photo is kept as the receipt and not read again.")
-                    .font(Organic.caption).foregroundStyle(Organic.Camera.quiet)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+        VStack(alignment: .leading, spacing: Organic.Space.l) {
+            reading
             HStack {
-                PhotosPicker(selection: $photo, matching: .images) { CameraTrayLabel(title: "Photos", symbol: "photo") }
-                    .buttonStyle(.plain)
+                photosButton
                 Spacer()
-                ShutterButton(enabled: camera.state == .running, action: shutter)
+                shutterButton
                 Spacer()
-                Button(action: typeInstead) { CameraTrayLabel(title: "Type instead") }.buttonStyle(.plain)
+                typeButton
             }
             .padding(.top, Organic.Space.xs)
         }
@@ -160,6 +160,70 @@ struct ScanView: View {
                 .fill(Organic.Camera.tray)
                 .ignoresSafeArea(edges: .bottom)
         )
+    }
+
+    /// The tray at regular width: what was found at the top, the shutter
+    /// under it with Photos and Type instead below, the whole height of the
+    /// screen at its trailing edge.
+    private var sideTray: some View {
+        VStack(alignment: .leading, spacing: Organic.Space.l) {
+            reading
+            Spacer(minLength: Organic.Space.l)
+            shutterButton.frame(maxWidth: .infinity)
+            HStack {
+                photosButton
+                Spacer()
+                typeButton
+            }
+        }
+        .padding(Organic.Space.gutter)
+        .frame(width: Organic.Camera.trayWidth)
+        .frame(maxHeight: .infinity)
+        .background(
+            UnevenRoundedRectangle(topLeadingRadius: Organic.Camera.trayRadius, bottomLeadingRadius: Organic.Camera.trayRadius, style: .continuous)
+                .fill(Organic.Camera.tray)
+                .ignoresSafeArea(edges: [.vertical, .trailing])
+        )
+    }
+
+    private var photosButton: some View {
+        PhotosPicker(selection: $photo, matching: .images) { CameraTrayLabel(title: "Photos", symbol: "photo") }
+            .buttonStyle(.plain)
+    }
+
+    private var shutterButton: some View {
+        ShutterButton(enabled: camera.state == .running, action: shutter)
+    }
+
+    private var typeButton: some View {
+        Button(action: typeInstead) { CameraTrayLabel(title: "Type instead") }.buttonStyle(.plain)
+    }
+
+    /// What the tray says it has read so far.
+    @ViewBuilder private var reading: some View {
+        let found = store.foundFields(camera.draft)
+        HStack(alignment: .firstTextBaseline) {
+            Text("Found on this receipt").font(Organic.title)
+            Spacer()
+            Text(verbatim: status(found.isEmpty)).font(Organic.caption).foregroundStyle(Organic.Camera.quiet)
+        }
+        if continuing {
+            Text("Now the rest of the receipt. It is joined to the part already read.")
+                .font(Organic.caption).foregroundStyle(Organic.Camera.quiet)
+        }
+        if found.isEmpty {
+            Text(camera.state == .running ? "Hold the receipt inside the corners" : "Nothing read yet")
+                .font(Organic.value).foregroundStyle(Organic.Camera.quiet)
+                .frame(minHeight: 34, alignment: .leading)
+        } else {
+            FlowRow(spacing: Organic.Space.m) {
+                ForEach(found) { f in FoundChip(label: label(f.kind), value: f.value) }
+            }
+            // The shutter keeps this reading as it stands (decision #34).
+            Text("Press when it is right: this is what gets saved. The photo is kept as the receipt and not read again.")
+                .font(Organic.caption).foregroundStyle(Organic.Camera.quiet)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private func status(_ nothing: Bool) -> String {
@@ -191,7 +255,7 @@ final class ScanCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
     private(set) var draft = ReceiptDraft()
     /// The rows of the latest frame that gave a field.
     private(set) var used: Set<Int> = []
-    /// Width over height of the frames, portrait.
+    /// Width over height of the frames, as turned level with the horizon.
     private(set) var frameAspect: CGFloat = 3.0 / 4.0
     private(set) var readSeconds: Double?
     private(set) var torchOn = false
@@ -210,6 +274,12 @@ final class ScanCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
     @ObservationIgnored private var liveOrder: [String]?
     /// Asked to stop while a photo was on its way: stop once it lands.
     @ObservationIgnored private var stopWhenTaken = false
+    /// The picture on screen, and what keeps it and the frames level: an
+    /// iPad held sideways would otherwise show the receipt a quarter-turn
+    /// off and read it sideways.
+    @ObservationIgnored private weak var previewLayer: AVCaptureVideoPreviewLayer?
+    @ObservationIgnored private var rotation: AVCaptureDevice.RotationCoordinator?
+    @ObservationIgnored private var rotationObservers: [NSKeyValueObservation] = []
 
     /// Starts the picture, or starts it again after a retake with nothing
     /// carried over from the last receipt.
@@ -275,11 +345,13 @@ final class ScanCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
         videoOutput.alwaysDiscardsLateVideoFrames = true
         videoOutput.setSampleBufferDelegate(self, queue: queue)
         if session.canAddOutput(videoOutput) { session.addOutput(videoOutput) }
-        // Portrait frames, so a line's box is where it looks on screen.
+        // Portrait frames, so a line's box is where it looks on screen;
+        // `followRotation` turns them with an iPad held sideways.
         for c in [videoOutput.connection(with: .video), photoOutput.connection(with: .video)] {
             if let c, c.isVideoRotationAngleSupported(90) { c.videoRotationAngle = 90 }
         }
         session.commitConfiguration()
+        followRotation()
         if (try? cam.lockForConfiguration()) != nil {
             // A receipt is held a hand's length away.
             if cam.isFocusModeSupported(.continuousAutoFocus) { cam.focusMode = .continuousAutoFocus }
@@ -326,6 +398,38 @@ final class ScanCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
         return max(1, minimumFocus / distance)
     }
 
+    /// The preview's layer, once it exists; the rotation follows from then on.
+    func attach(_ layer: AVCaptureVideoPreviewLayer) {
+        previewLayer = layer
+        followRotation()
+    }
+
+    /// Keeps the picture and the frames read level with the horizon as the
+    /// device turns, so the frames stay upright for Vision and the outlines
+    /// land where the lines are drawn.
+    private func followRotation() {
+        guard rotation == nil, let device, let layer = previewLayer else { return }
+        let coordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: layer)
+        rotation = coordinator
+        rotationObservers = [
+            coordinator.observe(\.videoRotationAngleForHorizonLevelPreview, options: [.initial, .new]) { [weak layer] c, _ in
+                let angle = c.videoRotationAngleForHorizonLevelPreview
+                DispatchQueue.main.async {
+                    if let conn = layer?.connection, conn.isVideoRotationAngleSupported(angle) { conn.videoRotationAngle = angle }
+                }
+            },
+            coordinator.observe(\.videoRotationAngleForHorizonLevelCapture, options: [.initial, .new]) { [weak self] c, _ in
+                let angle = c.videoRotationAngleForHorizonLevelCapture
+                self?.queue.async {
+                    guard let self else { return }
+                    for conn in [self.videoOutput.connection(with: .video), self.photoOutput.connection(with: .video)] {
+                        if let conn, conn.isVideoRotationAngleSupported(angle) { conn.videoRotationAngle = angle }
+                    }
+                }
+            },
+        ]
+    }
+
     private func setTorch(_ on: Bool) {
         guard let d = device, d.hasTorch, (try? d.lockForConfiguration()) != nil else { return }
         d.torchMode = on ? .on : .off
@@ -351,7 +455,7 @@ final class ScanCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
             self.used = used
             self.frameAspect = aspect
             self.readSeconds = seconds
-            self.draft = self.draft.filled(from: read, preferringOther: true)
+            self.draft = self.draft.updated(byFrame: read)
         }
     }
 
@@ -371,7 +475,7 @@ final class ScanCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
 
 /// The live picture, filling its frame.
 struct CameraPreview: UIViewRepresentable {
-    let session: AVCaptureSession
+    let camera: ScanCamera
 
     final class PreviewView: UIView {
         override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
@@ -380,8 +484,9 @@ struct CameraPreview: UIViewRepresentable {
 
     func makeUIView(context: Context) -> PreviewView {
         let v = PreviewView()
-        v.preview.session = session
+        v.preview.session = camera.session
         v.preview.videoGravity = .resizeAspectFill
+        camera.attach(v.preview)
         return v
     }
     func updateUIView(_ v: PreviewView, context: Context) {}

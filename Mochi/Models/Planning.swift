@@ -158,11 +158,16 @@ struct NotificationPrefs: Codable, Hashable {
     var weeklyCheckin = true
     var warranty = false
     var worthReminder = false
+    /// Something has been in stock over 90 days.
+    var staleStock = true
+    /// Orders waiting to be posted; says nothing unless orders are followed.
+    var toShip = true
 }
 
 extension NotificationPrefs {
     private enum CodingKeys: String, CodingKey {
         case payments, shortfall, largeSpend, largeSpendOver, subscriptions, weeklyCheckin, warranty, worthReminder
+        case staleStock, toShip
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -174,6 +179,8 @@ extension NotificationPrefs {
         weeklyCheckin = try c.decodeIfPresent(Bool.self, forKey: .weeklyCheckin) ?? true
         warranty = try c.decodeIfPresent(Bool.self, forKey: .warranty) ?? false
         worthReminder = try c.decodeIfPresent(Bool.self, forKey: .worthReminder) ?? false
+        staleStock = try c.decodeIfPresent(Bool.self, forKey: .staleStock) ?? true
+        toShip = try c.decodeIfPresent(Bool.self, forKey: .toShip) ?? true
     }
 }
 

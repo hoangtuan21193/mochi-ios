@@ -27,7 +27,8 @@ struct NetWorthTests {
     @Test func thisYearCountsFromJanuary() {
         let s = Finance.netWorthSeries(book(), .year, today: today)
         #expect(s.readings == 3)
-        #expect(s.points.last?.value == 950_000)
+        // September's last reading, then October drawn live.
+        #expect(s.points.suffix(2).map(\.value) == [950_000, 1_000_000])
         #expect(s.change == 1_000_000 - 800_000)
         #expect(Calendar.current.component(.month, from: s.since!) == 1)
     }
@@ -42,5 +43,18 @@ struct NetWorthTests {
         var a = book()
         a.snapshots = [a.snapshots![0]]
         #expect(Finance.netWorthSeries(a, .all, today: today).change == nil)
+    }
+
+    /// This month's point is today's figure, not the first launch's snapshot,
+    /// so the chart ends where the headline is.
+    @Test func thisMonthsPointIsToday() {
+        var a = book()
+        a.snapshots!.append(CashSnapshot(date: Self.day(2026, 10, 1), cash: 0, cardDebt: 0, installmentDebt: 0, netWorth: 1_000_000))
+        a.ledgerStart = Self.day(2026, 9, 1)
+        a.transactions = [Transaction(date: Self.day(2026, 10, 3), amount: -40_000, kind: .spend, account: "Bank")]
+        let s = Finance.netWorthSeries(a, .year, today: today)
+        #expect(s.points.last?.value == Finance.netWorth(a, today: today).total)
+        #expect(s.points.last?.value == 960_000)
+        #expect(s.readings == 4)
     }
 }

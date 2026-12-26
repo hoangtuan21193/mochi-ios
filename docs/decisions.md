@@ -31,21 +31,31 @@ Thêm mục mới bằng [templates/decision.md](templates/decision.md). Không 
 | 21 | Hoá đơn dài / bị cắt: để trống thay vì đoán, quét tiếp phần còn lại | Chốt (2026-10) |
 | 22 | Hoá đơn ngoại tệ: đọc tiền trên giấy, quy đổi theo tỉ giá gõ lần trước | Chốt (2026-10) |
 | 23 | Hoá đơn nghiêng: dòng theo độ nghiêng của chữ, ảnh được nắn thẳng rồi đọc lại | Chốt (2026-10) |
-| 24 | 5 tab thật: Home · Transactions · Wallet · Belongings · Plan; bỏ (+) | Chốt (2026-10) |
-| 25 | Recurring kiểu Monarch: mọi khoản cố định một chỗ, lọc theo loại, list/lịch | Chốt (2026-10) |
+| 24 | 5 tab thật: Home · Transactions · Wallet · Belongings · Plan; bỏ (+) | Thay bởi #57 |
+| 25 | Recurring kiểu Monarch: mọi khoản cố định một chỗ, lọc theo loại, list/lịch | Chốt (2026-10); giờ là Money › Fixed costs (#57) |
 | 26 | Belonging theo mục đích: để bán → lời/lỗ nếu bán bây giờ; giữ dùng → chi phí thật/tháng | Chốt (2026-10), thay #18 |
 | 27 | Lời của một món tính cả điểm; điểm dùng ở đâu cũng được vào tài sản ròng, điểm khoá thì không | Chốt (2026-10) |
 | 28 | Dự báo theo từng tài khoản, gợi ý chuyển tiền giữa tài khoản của mình | Chốt (2026-10) |
 | 29 | Safe to spend nhìn tới hết các kỳ thẻ gần nhất, tính lương về trước đó | Chốt (2026-10) |
 | 30 | Ngày làm việc Nhật: lương lùi về trước, thẻ và trả góp lùi về sau | Chốt (2026-10) |
-| 31 | Tỉ giá, giá vàng, giá crypto tự lấy qua mạng; không gõ tay; tắt được | Chốt (2026-10), thay một phần #22 |
+| 31 | Tỉ giá, giá vàng, giá crypto tự lấy qua mạng; không gõ tay; tắt được | Tỉ giá: chốt. Giá vàng, crypto: bỏ (#56) |
 | 32 | Không kết nối ngân hàng; nhập gần như tự động bằng Apple Pay, email thẻ, share sao kê | Chốt (2026-10) |
 | 33 | Pro mua một lần (¥980), không subscription, không quảng cáo | Chốt (2026-10) |
 | 34 | Bấm chụp là xong: không đọc lại ảnh sau khi chụp | Chốt (2026-10) |
 | 37 | Sổ đi ra/vào bằng file .mochi theo 6 phần; mỗi lần import hỏi thay hay gộp, nói trước rồi mới ghi | Chốt (2026-10), sửa #5 |
-| 38 | Màn Profit: lời theo tháng có biểu đồ, món lời/lỗ nhất; ô "Profit this month" trên Belongings và Home | Chốt (2026-10), sửa #14 |
-| 36 | Home mở bằng "You have" (tổng tài sản đang có, nguồn chọn trong Settings); bỏ Safe to spend khỏi mọi màn | Chốt (2026-10), sửa #2 và #29 |
+| 38 | Màn Profit: lời theo tháng có biểu đồ, món lời/lỗ nhất; ô "Profit this month" trên Belongings và Home | Chốt (2026-10); màn thành Reports › Profit (#57, #61) |
+| 36 | Home mở bằng "You have" (tổng tài sản đang có, nguồn chọn trong Settings); bỏ Safe to spend khỏi mọi màn | Thay bởi #58 (tổng tiền đang có vẫn trên Home, không chọn nguồn) |
 | 39 | Share › Mochi: link người dùng share được mở một lần trên máy để lấy tên và giá; extension không ghi sổ, app nhận từ hộp chờ | Chốt (2026-10) |
+| 42 | Apple Pay tự ghi: tham số tuỳ chọn, Ask me tắt, category và thẻ học từ lần đã duyệt; chỉ cái chưa biết vào To review | Chốt (2026-11), sửa #16 |
+| 56 | Mochi là app quản lý bán hàng; bỏ hẳn phần tài chính cá nhân | Chốt (2026-12), thay #31 (giá vàng, crypto) |
+| 57 | Bốn tab Home · Stock · Money · Reports, nút ⊕ Mua / Bán trên mọi tab | Chốt (2026-12), thay #24 |
+| 58 | Home mở bằng lãi tháng này, rồi việc cần làm | Chốt (2026-12), thay #36 |
+| 59 | Mỗi lần mua một dòng, không bao giờ tự gộp | Chốt (2026-12) |
+| 60 | Ghi nhanh là mặc định; theo dõi từng bước là tuỳ chọn, tiền đi theo cách ghi | Chốt (2026-12) |
+| 61 | Lãi ròng trừ chi phí bán hàng; khoản chưa phân loại để ngoài và nói rõ | Chốt (2026-12), sửa #38 |
+| 62 | Trả hàng không phải là hoàn tác | Chốt (2026-12) |
+| 63 | Đọc ảnh chụp đơn hàng trên máy; không đăng nhập sàn | Chốt (2026-12) |
+| 64 | Sổ cũ mở nguyên vẹn, sao lưu một bản trước lần ghi đầu | Chốt (2026-12) |
 
 ## Đã bỏ — đừng đưa lại
 
@@ -59,6 +69,8 @@ Muốn đưa lại một thứ dưới đây → dừng, hỏi người, viết 
 - **`Store.realCash`, `saleContribution`** — thay bằng 4 con số (#2).
 - **Lấy tháng dương lịch thay cho closing day** khi thẻ không có closing day — đếm đôi bill trả thẻ (#4).
 - Cost basis, expected margin, điểm, stock trên thẻ ở Overview — là phần tính nháp, đã có chỗ khác.
+
+- **Budget, Goals, đầu tư, vàng, crypto, tiền cho vay, chia bill, "What Home counts"** (#56). Dữ liệu cũ vẫn nằm trong file.
 
 ## Chi tiết
 
@@ -230,6 +242,8 @@ Muốn đưa lại một thứ dưới đây → dừng, hỏi người, viết 
 - **Bối cảnh:** file export là `.json` nên share sang iPhone không có "mở bằng Mochi"; nút Import thay cả sổ ngay khi chọn file, không hỏi; muốn sửa riêng đồ đạc (làm lại từ Google Sheet) mà không đụng ví, thẻ, giao dịch.
 - **Quyết định (.planboard/book-transfer):** đuôi riêng `.mochi` (UTI `com.hoangtuan.mochi.book`, khai trong Info.plist) — không nhận mọi `.json`, để Mochi không hiện trên JSON của app khác; nút Import vẫn nhận `.json` cũ. Sáu phần: Belongings · Wallets, cards and debts · Transactions · Plan · Net worth history · Settings — thẻ đi cùng trả góp, không tách nhỏ hơn. Mỗi lần import chọn Replace (phần đó thành đúng file) hay Merge (theo id, bản trong file thắng khi trùng; Settings luôn thay). Màn Import liệt kê phần, "Book N · file M", chỉ bật sẵn phần khác sổ, dòng nói trước kết quả, rồi hộp xác nhận. Sổ hiện tại luôn được lưu thành bản sao có giờ trước khi ghi.
 - **Hệ quả:** `BookTransfer` (Models) thuần, có `BookTransferTests`. `AppData.exportedGroups` chỉ có trên file export; nil = cả sổ. Liên kết tới món đồ không còn (trả góp, giao dịch) về nil như khi xoá một món. Earlier copies vẫn thay cả sổ như cũ.
+- **Sửa (2026-12-24, .planboard/mochi-decide D8):** file có 0 mục ở một phần (không có món đồ nào) mà phần đó vẫn bật sẵn, bấm Replace và xác nhận một lần là cả Belongings trong sổ bị xoá trắng. Nay dưới Replace, phần file có 0 mục tắt sẵn và ghi "The file has none" (`BookTransfer.startsOn`, `isEmpty`); vẫn bật tay được, khi đó nút đếm nó như mọi phần (`changing` vẫn có nó). Merge: phần không đổi không đếm vào nút và toast (như trước). Test: `DecisionRulesTests.aPartTheFileHasNoneOfStartsOffUnderReplaceButCanBeTaken`.
+- **Sửa (2026-12-24, .planboard/mochi-decide A1):** phần có số mục bằng nhau mà nội dung khác ghi "21 each, some changed" thay cho "Book 21 · file 21" (đọc như không có gì để lấy). Chỉ là chữ, hành vi không đổi.
 
 ### 38. Màn Profit
 - **Ngày:** 2026-10-12
@@ -255,3 +269,132 @@ Muốn đưa lại một thứ dưới đây → dừng, hỏi người, viết 
 - **Quyết định:** 2 cột mỗi khi size class ngang là regular (iPad dọc, ngang, máy gập mở, chia màn mà app chiếm phần lớn); compact giữ bố cục iPhone. Transactions, Belongings, Settings: danh sách | dòng đang chọn (`ListDetail`), form sửa giao dịch nằm ngay ở cột phải. Plan: bỏ chọn phần, Budget + Goals | Recurring. Wallet: bỏ ba tab, Net worth + Accounts + Invested | Cards and plans. Spending, Net worth, Profit, People, Investments: `AdaptiveColumns`. Form ngắn giữ 1 cột trong form sheet; Check and save (ảnh | trường), thêm/sửa món, Import items 2 cột trong sheet cỡ trang. Thanh tab giữ trên cùng.
 - **Đã cân nhắc:** Transactions danh sách | Spending (người dùng chọn kiểu chi tiết); Plan giữ chọn phần và chia 2 cột trong mỗi phần; luôn 2 cột trên iPad kể cả khi chia màn hẹp (cột ~200 pt, số bị cắt); mọi form 2 cột toàn màn.
 - **Hệ quả:** `readableWidth` chỉ còn cho form một cột. Một trang mở trong cột phải không có thanh điều hướng riêng: `SheetScaffold` và `ItemDetailView` tự vẽ hàng tiêu đề khi có `closePane`. Canvas có artboard iPad ngang và dọc, sáng và tối cho mỗi màn.
+- **Sửa 2026-12-25** (D6, .planboard/mochi-duo): người dùng chọn một cột khi cầm dọc màn trong của máy gập, dù trái quy tắc trên. Cầm dọc mỗi cột hẹp hơn màn ngoài: tên shop xuống 2–3 dòng, chip bị cắt. `ListDetail` giờ chỉ chia khi size class là regular **và** bề ngang đo được của màn ≥ `Organic.listDetailFrom` (720 pt; `ListDetail.splits`), không theo loại máy. Dưới ngưỡng: bố cục điện thoại, bấm dòng mở trang mới (Belongings, Settings: push như trước; Transactions: form của cột phải thành một trang push, Close để quay lại; điện thoại giữ sheet). iPad dọc (744 pt trở lên) và màn trong cầm ngang vẫn hai cột. Một trạng thái chọn cho cả hai bố cục (A1): gập, mở, xoay giữ nguyên mục đang mở (push ⇄ cột phải ⇄ sheet). Cùng ngưỡng cho các màn tổng quan: `AdaptiveColumns` (và `TwoColumnsByWidth` ở Wallet, Plan) chỉ hai cột khi bề ngang của nó ≥ `Organic.twoColumnsFrom` (680 pt), nên Home, Wallet, Plan, Spending và các trang được push cũng một cột khi cầm dọc màn trong.
+
+### 42. Apple Pay tự ghi, không hỏi
+- **Ngày:** 2026-11-13
+- **Bối cảnh:** người dùng: automation Wallet "không tự động, còn bắt nhập". Ba chỗ chặn: Ask me mặc định bật (luôn hỏi category); Amount và Merchant là tham số bắt buộc nên Shortcuts dừng lại hỏi khi Wallet để trống; tắt Ask me thì mọi lần chạm vẫn vào To review, và category chỉ lấy từ rule, không học từ lịch sử. iOS không cho app tạo automation, không có API đọc giao dịch Wallet ở Nhật (FinanceKit chỉ Apple Card/Cash và vài ngân hàng UK), nên Shortcuts vẫn là đường duy nhất (#32).
+- **Quyết định:** mọi tham số tuỳ chọn, Ask me mặc định tắt. `Finance.tapGuess`: category theo rule rồi theo lần chi đã duyệt gần nhất ở cùng shop; tài khoản theo lần chạm gần nhất cùng tên thẻ Wallet (`Transaction.walletCard`, mới, Optional) đã được duyệt. Đủ số tiền, tài khoản và category, không có rule hỏi → ghi xong luôn (`tapIsSettled`). Thiếu gì → To review như trước; không có số tiền → ¥0 trong To review. Sổ đọc lỗi → không ghi.
+- **Hệ quả:** #16 sửa phần "Apple Pay → To review": chỉ cái chưa biết mới vào To review. Một lần sửa ở To review dạy cho lần sau. Test: `TapGuessTests`.
+
+### 43. Đồ để dùng tính vào net worth, theo giá trị
+- **Ngày:** 2026-12-24
+- **Bối cảnh:** mua một máy ảnh để dùng bằng thẻ thì khoản nợ thẻ vào net worth còn cái máy thì không (`liquidation` chỉ cộng đồ để bán), net worth tụt cả giá máy; màn Track as a belonging lại hứa "Net worth = worth − giá". Chốt qua .planboard/mochi-decide (D1).
+- **Quyết định:** `Finance.keptAtWorth` = Σ `estimatedPrice` của món `keep` chưa bán; `NetWorth.kept` là một dòng riêng trong Assets ("Things you use, at worth"), không trừ phí kênh vì không định bán. Dòng Belongings giữ nguyên là đồ để bán theo giá bán được. Câu xem trước của Track as a belonging lấy từ `Finance.belongingEffect(transaction:worth:toResell:)`: To use tính theo worth, To sell on theo số kênh đầu tiên trả về (kênh điểm = 0), đúng như net worth sẽ giữ.
+- **Hệ quả:** mua đồ dùng bằng thẻ thì net worth chỉ đổi phần chênh (quy tắc đã ghi ở CLAUDE.md nay đúng cả cho đồ dùng). Snapshot tháng đầu tiên sau thay đổi sẽ nhảy lên bằng tổng đồ đang dùng: snapshot cũ không tính lại. Giá trị đồ dùng phải tự cập nhật thỉnh thoảng. Test: `DecisionRulesTests` (#43).
+
+### 44. "Left once they are paid" chỉ tính tiền trả thẻ được
+- **Ngày:** 2026-12-24
+- **Bối cảnh:** `leftAfterCards` = holdings − cardsDue (#36) gồm cả vàng và coin, nên có thể dương lớn trong khi ngay dưới một tài khoản báo thiếu tiền trả thẻ. Chốt qua .planboard/mochi-decide (D2, A4).
+- **Quyết định:** `Finance.leftAfterCards` = ngân hàng và tiền mặt + ví sàn − cardsDue, dù Settings › What Home counts chọn gì. "You have" giữ nguyên theo Settings. Siri "How much do I have" / "How much can I spend" (giữ câu cũ) trả lời "You have ¥X; ¥Y is left once the cards are paid".
+- **Hệ quả:** hai con số trên một thẻ Home đếm hai cách, nên nhãn đổi thành "Cash left once they are paid"; widget và Ask Mochi đổi theo. #36 sửa phần `leftAfterCards`. Test: `HoldingsTests.theCardsDueAreShownApartAndTakenOffWhatIsLeft`, `DecisionRulesTests.leftAfterCardsCountsOnlyTheMoneyThatPaysThem`.
+
+### 45. Safety reserve là mức báo thiếu
+- **Ngày:** 2026-12-24
+- **Bối cảnh:** Safety reserve sửa được trong Settings nhưng từ #36 không màn nào dùng; cảnh báo thiếu ở Home đo so với 0. Chốt qua .planboard/mochi-decide (D11, A5).
+- **Quyết định:** `Finance.shortfall(_:reserve:)` đo so với reserve: báo thiếu từ ngày đầu tiên số dư cả hộ xuống dưới `safetyBuffer`, số thiếu = reserve − ngày thấp nhất. `Store.shortfall`, `cardRound` (.householdShort) và widget dùng reserve; từng tài khoản (`accountShortfalls`, gợi ý chuyển tiền) vẫn đo so với 0, vì đó là lúc lệnh trừ tiền thật sự hỏng. `DueDay.shortfall` vẫn là thiếu so với 0. Ask Mochi và Siri "What do I pay next?" thêm câu cảnh báo của Home khi đang thiếu (`Store.cardRoundLine`), kèm việc cần chuyển tiền.
+- **Hệ quả:** cảnh báo có thể báo sớm hơn trước (sổ mẫu reserve ¥100,000). Thông báo "Short of cash" đổi theo; câu ở Home nói rõ "…, keeping the ¥X safety reserve" để không đọc nhầm khi ngân hàng vẫn còn tiền. Household ở Settings hiện nhưng không bấm được khi chưa bật chia sẻ iCloud (`CloudSync.isEnabled`): trang sửa mở ra mà không làm gì được. Test: `DecisionRulesTests.theShortfallIsMeasuredFromTheReserve`, `theHouseholdVerdictKeepsTheReserveAndAnAccountKeepsZero`.
+
+### 46. Dòng Budget mở các khoản chi tạo nên nó
+- **Ngày:** 2026-12-24
+- **Bối cảnh:** "Household ¥64,940 of ¥10,000" mà không xem được khoản nào làm vượt. Chốt qua .planboard/mochi-decide (D3).
+- **Quyết định:** `Finance.transactions(_:in:filter:search:category:)` lọc theo category đúng như `spendingByCategory` gom ("Other" là chưa có category; refund tính, belonging không); `BudgetStatus.Line.count` đếm bằng chính bộ lọc đó cho "See the N spends", mở Transactions lọc theo category và kỳ lương. Không thêm case vào `TransactionFilter`: đó là các chip trên màn, category là một tham số riêng.
+- **Hệ quả:** danh sách và con số của dòng budget luôn khớp. Transactions nhận `Router.Scope` (category + kỳ): thay chỗ tháng và các chip bằng tên category và kỳ, × để quay về tháng. Test: `DecisionRulesTests.aCategoryListsExactlyWhatItsBudgetLineAddsUp`.
+
+### 47. Tìm giao dịch theo tên tài khoản
+- **Ngày:** 2026-12-24
+- **Bối cảnh:** muốn xem một ví đã chi gì phải sang Transactions, mà ô tìm không tìm theo tài khoản. Chốt qua .planboard/mochi-decide (D9).
+- **Quyết định:** `Finance.matches(_ t: Transaction, search:)` — một chỗ cho ô tìm Transactions — tìm trong shop, ghi chú, category và cả `account` / `toAccount`.
+- **Hệ quả:** gõ "PayPay" ra cả khoản chi bằng PayPay và lần nạp vào PayPay. Test: `DecisionRulesTests.searchFindsTheAccountsATransactionMovesBetween`.
+
+### 48. To review: vuốt "Looks right" nhận đoán
+- **Ngày:** 2026-12-24
+- **Bối cảnh:** một lần chạm Apple Pay chờ trong To review với "Transport?" đã đoán sẵn vẫn phải mở ra, bấm Done. Chốt qua .planboard/mochi-decide (D4).
+- **Quyết định:** trong chip To review, vuốt một dòng sang phải quá ~110 pt là nhận đoán như nó đang có (`Store.settleAsIs` → `markReviewed`). Chỉ dòng không thiếu gì mới vuốt được: có số tiền khác 0, tài khoản có trong sổ, category đã đoán (`Finance.canSettleAsIs`); dòng thiếu thì phải mở. Hàng trong card của `ScrollView`, không phải `List`, nên `swipeActions` không dùng được: thêm `View.swipeAction` (Layout.swift) bằng `DragGesture`, có trong menu hành động của VoiceOver.
+- **Đã cân nhắc:** nút nhỏ "Transport ✓" trên dòng (dòng chật); giữ như cũ.
+- **Hệ quả:** vuốt khó khám phá; banner To review và chip không đổi. Test: `FlowsDecisionTests.onlyARowWithNothingMissingCanBeTakenAsItStands`, `looksRightKeepsTheGuessAndTakesTheRowOutOfToReview`.
+
+### 49. Split this bill gợi ý người đã có, khớp tên gần giống
+- **Ngày:** 2026-12-24
+- **Bối cảnh:** chỉ gõ tên; "linh" thay vì "Linh" thành người thứ hai, khoản nợ ghi sang người mới. Chốt qua .planboard/mochi-decide (D5).
+- **Quyết định:** `Finance.splitCandidates`: mọi người trong People (người có dòng lịch sử mới nhất trước), rồi partner của Household nếu chưa có; Split this bill hiện 4 người đầu thành chip "From People", chạm là thêm; người khác thì gõ tên. So tên bằng `Finance.personKey` (bỏ hoa/thường, dấu, full-width, đ→d): tên gõ tay lấy cách viết đã có trong sổ (`knownSpelling`), và `Store.split` cộng vào khoản nợ của cùng người dù gõ khác chữ.
+- **Hệ quả:** hai người thật sự khác nhau chỉ vì dấu ("Lan" và "Lân") thành một người: hiếm hơn nhiều so với gõ sai hoa/thường, và tên vẫn sửa được trong People. Test: `FlowsDecisionTests` (#49).
+
+### 50. Check and save luôn cho chọn "This is a belonging"
+- **Ngày:** 2026-12-24
+- **Bối cảnh:** lựa chọn biến một dòng hoá đơn thành đồ dùng chỉ hiện khi Large spend bật và có dòng vượt ngưỡng; tắt Large spend là mất. Chốt qua .planboard/mochi-decide (D6).
+- **Quyết định:** khi không có dòng nào được gợi ý sẵn, cuối màn luôn có một dòng "This is a belonging": menu chọn cả hoá đơn hoặc một dòng đã đọc (`CaptureGuess.lines`, đã đổi sang tiền của sổ); không đọc được dòng nào thì bấm là chọn cả hoá đơn. Thẻ Track as a belonging hiện ra như khi được gợi ý, có "Change" để chọn dòng khác. Ngưỡng (rule của shop, hoặc Large spend khi bật) chỉ còn quyết định dòng nào được gợi ý sẵn.
+- **Lệch so với plan:** plan nói tách ngưỡng khỏi công tắc Large spend. Công tắc đó không gửi thông báo nào, việc duy nhất của nó là gợi ý này; tách ra thì công tắc thành vô dụng. Nên giữ: công tắc bật/tắt gợi ý sẵn, còn lựa chọn thì luôn có.
+- **Hệ quả:** Test: `FlowsDecisionTests.everyLineReadIsOfferedWhateverTheLargeSpendSwitchSays`; `HomeNetWorthAppTests.theLargeSpendSwitchStopsTheBelongingOffer` vẫn đúng cho gợi ý sẵn.
+
+### 51. Buy advice: thanh "Pay at most" ẩn khi thẻ kết quả đang hiện
+- **Ngày:** 2026-12-24
+- **Bối cảnh:** kéo xuống tới thẻ kết quả thì cùng một số ¥ hiện hai lần, trong thẻ và trên thanh ghim. Chốt qua .planboard/mochi-decide (D7).
+- **Quyết định:** thanh ở đáy ẩn khi quá nửa thẻ kết quả nằm trong vùng cuộn (`onScrollVisibilityChange`, iOS 18+); cuộn lên thì hiện lại. iOS 17 không hỏi được nên thanh luôn hiện như cũ.
+- **Hệ quả:** ô tên sản phẩm (Buy advice, Add a belonging, Track as a belonging, cả tên đồ ở Check and save) không tự viết hoa chữ đầu (A3, `FormField(capitalises: false)`); ô tên shop và người giữ nguyên.
+
+### 52. Tài khoản có trang riêng, như thẻ
+- **Ngày:** 2026-12-24
+- **Bối cảnh:** bấm thẻ ra trang xem trước, bấm tài khoản chỉ ra form sửa; muốn biết một ví đã chi gì phải sang Transactions tự lọc. Chốt qua .planboard/mochi-decide (D9).
+- **Quyết định:** Wallet › Accounts: chạm một tài khoản tiền mở `WalletDetailView` — câu của dòng (lương vào, trả gì, thiếu ngày nào, `AccountWords`), số dư, "¥X in · ¥Y out this month", hạn chuyển/rút tiền, nút Edit account; bên phải (màn rộng) hoặc bên dưới: giao dịch tháng này chạm vào tài khoản (`Finance.walletMonth`: chi từ nó, tiền vào nó, move ở cả hai đầu, correction cũng tính), 5 dòng rồi "+ N more". Ví điểm vẫn mở form. Ô tìm Transactions tìm cả tên tài khoản (#47). docs/design/wallet-detail.md.
+- **Hệ quả:** form sửa tài khoản xa thêm một chạm. `-open wallet` (với `-tab 2`) mở trang tài khoản đầu tiên. Test: `ScreensDecisionTests`.
+
+### 53. Lịch Recurring chấm ở ngày tiền thật sự đi
+- **Ngày:** 2026-12-24
+- **Bối cảnh:** lịch đã chấm theo ngày làm việc trong cùng tháng, nhưng khi ngày làm việc rơi sang tháng khác thì giữ chấm ở ngày gõ (một khoản ngày 31/12, ngày nghỉ ngân hàng, vẫn chấm ngày 31 dù tiền đi ngày 4/1); ô ngày trong danh sách dưới lịch vẫn ghi ngày gõ. Chốt qua .planboard/mochi-decide (A6).
+- **Quyết định:** `Finance.recurringCalendar(_:month:today:)` lấy các khoản của tháng trước, tháng này, tháng sau và chấm mỗi khoản vào ngày `paidOn` nếu ngày đó thuộc tháng đang xem. Dòng dưới lịch: ô ngày là ngày tiền đi, dòng phụ "moved from Sun 20" (kèm tháng nếu khác tháng). Danh sách (List) và các ô tổng giữ khoản ở tháng nó được gõ. `RecurringDue.calendarDay` bỏ.
+- **Hệ quả:** tháng 12 không còn chấm ngày 31 cho khoản ngân hàng; tháng 1 có. Lương ngày 1 rơi vào Chủ nhật hiện ở thứ Sáu cuối tháng trước. Test: `LedgerTests.theRecurringCalendarDotsABillOnTheDayItsMoneyMoves`, `aSalaryPaidEarlyIsDottedInTheMonthItLands`.
+
+### 54. Tên gọi: mỗi tên một chỗ, nhãn nói đúng việc nó làm
+- **Ngày:** 2026-12-24
+- **Bối cảnh:** "Your data" và "Data" là hai trang khác nhau; nhóm "Automatic" chứa Categories và Notifications; "Categories" là tên của hai màn; "Why you bought it" ở trang món đồ không đổi danh sách nào, ở Share và Track as a belonging lại chọn danh sách; ô số nợ thẻ có hai tên. Chốt qua .planboard/mochi-decide (D10, D12, A2).
+- **Quyết định:** Settings: "Data" → "Start over", nhóm "Automatic" → "Capture and alerts", "Categories" → "Spending categories"; bên Belongings "Belonging categories". Trang món đồ: "Bought to resell?" (No / Yes); Track as a belonging và Share › Mochi: "Which list?" (To sell / To use). Hai form thẻ: "Last statement"; form thêm thẻ thêm dòng "No statement yet? Type what the card owes now."
+- **Hệ quả:** không đổi dữ liệu; key lưu trữ giữ nguyên.
+
+### 55. Màn trong của máy gập: trang tài khoản/thẻ, form món đồ, lịch, biểu đồ
+- **Ngày:** 2026-12-25
+- **Bối cảnh:** trên màn trong, trang một tài khoản / một thẻ trống nửa dưới, form món đồ là sheet hẹp hai cột chen chúc, lịch Recurring chỉ có chấm, biểu đồ cao cố định. Chốt qua .planboard/mochi-duo (D3, D4, D5, A2, A3).
+- **Quyết định:** (D3) khi hai cột, trang tài khoản và trang thẻ có "Coming up" của riêng nó (`Finance.comingUp(of:)`: khoản vào/ra trong 45 ngày như dòng của Wallet, còn lại sau mỗi khoản, điểm thấp nhất, khoản cần chuyển; thẻ: các kỳ trả từ tài khoản trả và hoá đơn sẽ tính vào thẻ) và danh sách giao dịch lùi được từng tháng (`walletMonth(month:)`), thẻ lùi từng kỳ sao kê (`cardCharges(cyclesBack:)`; không có ngày chốt thì từng tháng), tới tháng sổ bắt đầu ghi giao dịch. (D4) thêm/sửa món đồ và Import belongings mở toàn màn khi regular (`formCover`). (D5) ô lịch ≥ 60 pt ghi số tiền ròng của ngày (`Finance.recurringNetByDay`). (A2) biểu đồ cao theo bề rộng từ 380 pt, tối đa 1,6 lần. (A3) Warranties tiêu đề lớn.
+- **Lệch so với plan:** D3 chỉ khi hai cột — điện thoại và màn ngoài giữ trang như cũ (yêu cầu không đổi điện thoại). D4: form món đồ không có ảnh (Item không lưu ảnh), nên cột trái là tên, giá, mua ở đâu. D5 và A2 trên màn trong ít khi thấy: lịch và biểu đồ nằm trong nửa cột hẹp hơn ngưỡng; thấy rõ trên iPad.
+- **Hệ quả:** Test: `AccountComingUpTests`, `LedgerTests.theRecurringPageListsEveryFixedItemOfTheMonth`.
+
+> #56–#64 chốt cùng một lần qua .planboard/seller-pivot (hai vòng, 2026-12-25). Đặc tả: [design/seller-pivot.md](design/seller-pivot.md).
+
+### 56. Mochi là app quản lý bán hàng
+- **Ngày:** 2026-12-25
+- **Bối cảnh:** app quá thiên về tài chính cá nhân; người dùng mua đồ rồi bán lại trên các chợ đồ cũ, Amazon, sàn thương mại điện tử và cần biết lãi lỗ, kho, tiền.
+- **Quyết định:** bỏ hẳn budget, goals, đầu tư, giá vàng và crypto, tiền cho vay, chia bill, khỏi màn hình và khỏi mọi con số. Giữ tên Mochi.
+- **Hệ quả:** `AppData` giữ nguyên mọi key nên file đọc vào ghi ra không mất gì; bill đã chia vẫn chỉ tính `myShare`. `WhoOwesMeIntent` giữ tên kiểu, không còn được mời dùng. App không hỏi giá vàng, crypto qua mạng nữa. Test: `RemovedFeaturesTests`.
+
+### 57. Bốn tab và nút ⊕
+- **Quyết định:** Home · Stock · Money · Reports. Hai việc chính là mua và bán nên có một nút nổi trên cả bốn tab: Buy, Sell, rồi Add an expense, Scan a receipt. Không có tab Orders: đơn bán là món trong kho đã bán, nằm ở Stock › Sold.
+- **Hệ quả:** Budget và Goals mất tab; To confirm chuyển sang Money › Fixed costs. Belongings không còn là chữ trên màn hình: đồ để bán là Stock, đồ giữ dùng là Mine. Test: `RouterTests`.
+
+### 58. Home mở bằng lãi tháng này
+- **Quyết định:** lãi ròng của tháng và các dòng cộng thành nó; việc cần làm; thẻ sắp trừ; tiền đang có; kho. Điểm ghi bên cạnh, không cộng vào lãi.
+- **Hệ quả:** setting "What Home counts" bỏ; tiền đang có luôn là tài khoản cộng số dư các sàn.
+
+### 59. Mỗi lần mua một dòng
+- **Bối cảnh:** hàng đồ cũ gần như luôn là 1 cái, giá và nơi mua mỗi lần một khác.
+- **Quyết định:** app không tự gộp. `Item.quantity` chỉ cho nhiều cái mua cùng một lần, nằm trong More details. Bán k trong n cái thì tách dòng theo tỉ lệ, chung `lotID`; một giao dịch mua trả cho tất cả.
+- **Hệ quả:** giá vốn = giá mua + `purchaseCosts`. Test: `SellerTests`.
+
+### 60. Ghi nhanh, hoặc theo từng bước
+- **Bối cảnh:** các sàn đã nhắc gửi hàng và báo ngày tiền về; bắt nhập lại là thừa. Có người vẫn muốn theo dõi.
+- **Quyết định:** mặc định một form là xong, tiền vào ngay. Settings › Follow each order (`AppData.tracksOrders`) bật To ship → Shipped → Waiting for money → Done; khi đó tiền chỉ vào sổ ngày sàn trả, trước đó là `Finance.awaitingPayout`, có trong net worth, không có trong tiền mặt.
+- **Hệ quả:** lãi tính theo ngày bán ở cả hai cách.
+
+### 61. Lãi ròng trừ chi phí bán hàng
+- **Quyết định:** bán − hàng − phí sàn − ship − chi phí bán hàng (`Finance.businessResult`). Một khoản chi là business, personal hoặc chưa nói (`Finance.isBusiness`: dấu của chính nó, rồi khoản cố định, rồi category). Chưa nói thì để ngoài, Reports ghi số khoản và số tiền kèm "Sort them". Phí rút là chi phí. Mua hàng không phải chi phí cho tới khi bán.
+- **Hệ quả:** món lãi nhất, lỗ nhất xếp theo tiền, không tính điểm. Không làm giấy tờ thuế.
+
+### 62. Trả hàng không phải là hoàn tác
+- **Quyết định:** món quay về kho, lần bán giữ ở `Item.pastSales`, tiền hoàn là giao dịch âm ngày trả, ship chiều về là chi phí. Hoàn một phần làm giảm số bán được. Undo chỉ để sửa ghi nhầm.
+
+### 63. Ảnh chụp đơn hàng đọc trên máy
+- **Quyết định:** form Buy và Sell đọc một ảnh chụp trang đơn (`OrderParser`, `OrderFill`), điền các ô, người dùng bấm mới lưu. Không đăng nhập sàn, không API. Nhập file của sàn chờ có file thật.
+- **Hệ quả:** bố cục trang trong test viết theo hiểu biết, chưa có ảnh thật.
+
+### 64. Sổ cũ mở nguyên vẹn
+- **Quyết định:** mọi trường mới là Optional; trước lần ghi đầu của bản này, app giữ một bản sao có giờ (`AppData.sellerBook`, `Store.openSellerBook`).
+- **Hệ quả:** snapshot tháng cũ còn tính khoản vay và đầu tư, nên đường net worth có thể nhảy ở tháng chuyển với sổ từng có chúng.

@@ -26,6 +26,8 @@ struct Recurring: Identifiable, Codable, Hashable {
     /// When the user last answered "still using it?", so the question comes
     /// back only before a renewal it has not been asked about.
     var lastAsked: Date? = nil
+    /// true for a cost of selling (a shop's monthly fee, storage). nil: not said.
+    var business: Bool? = nil
 
     var isIncome: Bool { kind == "income" }
 
@@ -46,7 +48,7 @@ struct Recurring: Identifiable, Codable, Hashable {
 }
 
 extension Recurring {
-    private enum CodingKeys: String, CodingKey { case id, name, amount, kind, category, day, paidBy, active, month, lastAsked }
+    private enum CodingKeys: String, CodingKey { case id, name, amount, kind, category, day, paidBy, active, month, lastAsked, business }
     /// Hand-written so a book written before a field existed still opens: the
 /// synthesised decoder throws on a missing key, defaults or not.
     init(from decoder: Decoder) throws {
@@ -61,6 +63,7 @@ extension Recurring {
         active = try c.decodeIfPresent(Bool.self, forKey: .active) ?? true
         month = try c.decodeIfPresent(Int.self, forKey: .month)
         lastAsked = try c.decodeIfPresent(Date.self, forKey: .lastAsked)
+        business = try c.decodeIfPresent(Bool.self, forKey: .business)
     }
 }
 

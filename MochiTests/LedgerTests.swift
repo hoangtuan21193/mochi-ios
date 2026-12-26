@@ -90,6 +90,42 @@ struct LedgerTests {
         #expect(Finance.belongingBuys(a, in: month) == 100_000)
     }
 
+    /// The card's page lists what is on no statement yet: charges on the card
+    /// since it closed, newest first, a refund taking off; a payment into it,
+    /// another account's spend and anything outside the window are not rows.
+    @Test func aCardsPageListsWhatItWasChargedSinceItClosed() {
+        var a = ledger()
+        let lunch = spend(4_000, on: "Card", Self.day(2026, 9, 2), category: "Eating out")
+        let lens = Transaction(date: Self.day(2026, 9, 3), amount: -100_000, kind: .asset, account: "Card")
+        let back = Transaction(date: Self.day(2026, 9, 4), amount: 1_000, kind: .refund, account: "Card")
+        a.transactions = [lunch, lens, back,
+                          spend(500, on: "Bank", Self.day(2026, 9, 3)),
+                          Transaction(date: Self.day(2026, 9, 5), amount: 50_000, kind: .move, account: "Bank", toAccount: "Card"),
+                          spend(700, on: "Card", Self.day(2026, 9, 8))]
+        let c = Finance.cardCharges(for: a.cards[0], a, today: today)
+        #expect(c.transactions.map(\.id) == [back.id, lens.id, lunch.id])
+        #expect(c.total == 103_000)
+        #expect(c.since == Self.day(2026, 8, 15))
+        #expect(c.firstDay == Self.day(2026, 8, 16))
+        #expect(c.closes == Self.day(2026, 9, 15))
+        // The same window the cycle's not-billed figure is read from.
+        #expect(c.total == Finance.cycle(for: a.cards[0], a, today: today).unbilledStockCost)
+    }
+
+    /// Without a closing day the statement closes today, so the list starts
+    /// where the typed figure was read: those charges are on top of it.
+    @Test func aCardWithoutAClosingDayListsWhatCameAfterItsTypedFigure() {
+        var a = ledger()
+        a.cards[0].closingDay = nil
+        a.cards[0].statementDate = Self.day(2026, 9, 3)
+        let after = spend(2_000, on: "Card", Self.day(2026, 9, 5))
+        a.transactions = [spend(9_000, on: "Card", Self.day(2026, 9, 2)), after]
+        let c = Finance.cardCharges(for: a.cards[0], a, today: today)
+        #expect(c.transactions.map(\.id) == [after.id])
+        #expect(c.total == 2_000)
+        #expect(c.closes == nil)
+    }
+
     @Test func payingTheStatementLowersCashAndWhatIsOwedTogether() {
         var a = ledger()
         let owed = Finance.cardDebt(a, today: today)
@@ -195,30 +231,27 @@ struct LedgerTests {
         #expect(Calendar.current.component(.day, from: p.end) == 25)
     }
 
-    @Test func budgetLinesAddUpTheirCategories() {
-        var a = ledger()
-        a.budgets = [BudgetLine(category: "Groceries", limit: 40_000), BudgetLine(category: "Eating out", limit: 20_000)]
-        a.transactions = [spend(6_000, on: "Bank", Self.day(2026, 9, 2)),
-                          spend(2_000, on: "Bank", Self.day(2026, 9, 3), category: "Eating out"),
-                          spend(85_000, on: "Bank", Self.day(2026, 9, 1), category: "Housing")]
-        let b = Finance.budget(a, today: today)
-        #expect(b.limit == 60_000)
-        #expect(b.spent == 8_000)
-        #expect(b.left == 52_000)
-        #expect(b.unbudgeted == 85_000)
+    /// D8: the period starts the day the salary lands. 25 July 2026 is a
+    /// Saturday, so it is paid, and the period begins, on Friday the 24th.
+    @Test func aWeekendPaydayStartsThePeriodTheBusinessDayBefore() {
+        let p = Finance.payPeriod(ledger(), today: Self.day(2026, 7, 24))
+        #expect(p.start == Self.day(2026, 7, 24))
+        #expect(p.end == Self.day(2026, 8, 25))
+        // The day before the money lands is still the old period, which ends
+        // on the 23rd, not the 24th.
+        let before = Finance.payPeriod(ledger(), today: Self.day(2026, 7, 23))
+        #expect(before.start == Self.day(2026, 6, 25))
+        #expect(before.end == Self.day(2026, 7, 24))
     }
 
-    @Test func aGoalAsksForWhatIsLeftOverTheMonthsLeft() {
-        let g = Goal(name: "車検", target: 120_000, saved: 45_000, due: Self.day(2027, 3, 6))
-        #expect(Finance.monthlySetAside(g, today: today) == 12_500)
-        #expect(Finance.monthlySetAside(Goal(name: "Fund", target: 600_000), today: today) == 0)
-    }
-
-    @Test func goalsAreKeptBackFromSafeToSpend() {
+    /// A salary on the 1st that falls on a Sunday (1 November 2026) lands on
+    /// Friday 30 October: the new period starts in the month before.
+    @Test func aPaydayPulledIntoTheMonthBeforeStartsThePeriodThere() {
         var a = ledger()
-        let before = Finance.safeToSpend(a, horizon: .days(30), today: today).total
-        a.goals = [Goal(name: "Trip", target: 120_000, saved: 0, due: Self.day(2026, 12, 6))]
-        #expect(Finance.safeToSpend(a, horizon: .days(30), today: today).total == before - 40_000)
+        a.recurring![0].day = 1
+        let p = Finance.payPeriod(a, today: Self.day(2026, 10, 31))
+        #expect(p.start == Self.day(2026, 10, 30))
+        #expect(p.end == Self.day(2026, 12, 1))
     }
 
     @Test func aBelongingCostsWhatItLostOverTheMonthsItWasOwned() {
@@ -278,6 +311,23 @@ struct LedgerTests {
         #expect(Finance.placeName(near: 35.7000, 139.7000, d) == nil)
     }
 
+    /// "Used this month" counts the spends a rule still stands on: not the
+    /// asset bought at the same shop, not the one re-categorised by hand, not
+    /// last month's.
+    @Test func aRuleIsUsedOnlyWhereItsCategoryStands() {
+        var d = AppData.empty
+        let rule = Rule(contains: "Hikari", category: "Groceries")
+        d.rules = [rule]
+        d.transactions = [
+            Transaction(date: Self.day(2026, 9, 3), amount: -2_000, kind: .spend, account: "Bank", merchant: "Hikari Mart", category: "Groceries"),
+            Transaction(date: Self.day(2026, 9, 4), amount: -3_000, kind: .spend, account: "Bank", merchant: "Hikari Mart", category: "Eating out"),
+            Transaction(date: Self.day(2026, 9, 5), amount: -90_000, kind: .asset, account: "Bank", merchant: "Hikari Camera"),
+            Transaction(date: Self.day(2026, 8, 30), amount: -1_000, kind: .spend, account: "Bank", merchant: "Hikari Mart", category: "Groceries"),
+        ]
+        let sep = Calendar.book.dateInterval(of: .month, for: Self.day(2026, 9, 10))!
+        #expect(Finance.ruleUses(rule, in: sep, d) == 1)
+    }
+
     @Test func theRecurringPageListsEveryFixedItemOfTheMonth() {
         var d = AppData.empty
         d.recurring = [
@@ -295,12 +345,64 @@ struct LedgerTests {
         #expect(due.map(\.done) == [true, false, false])
         let t = Finance.recurringTotals(due)
         // Upcoming: salary and rent; done: Netflix, ¥1,590 already gone.
-        #expect(t == .init(income: 452_000, bills: 85_000, subscriptions: 1_590, stillToPay: 85_000,
-                           stillToCome: 452_000, leftCount: 2, paid: 1_590))
-        #expect(Finance.recurringIncomeByDay(due) == [25: 452_000])
+        #expect(t == .init(income: 452_000, bills: 85_000, subscriptions: 1_590,
+                           incomeCount: 1, billCount: 1, subscriptionCount: 1, stillToPay: 85_000,
+                           stillToCome: 452_000, leftCount: 2, paid: 1_590,
+                           upcomingOut: 85_000, upcomingIn: 452_000))
+        #expect(Finance.recurringIncomeByDay(Finance.recurringCalendar(d, month: sep, today: sep)) == [25: 452_000])
+        // A wide cell says each day's in less out. "Card" is no card in this
+        // book, so Rent leaves Sun 27 Sep on the Monday after.
+        #expect(Finance.recurringNetByDay(Finance.recurringCalendar(d, month: sep, today: sep))
+                == [8: -1_590, 25: 452_000, 28: -85_000])
         // October has the insurance too.
         #expect(Finance.recurringDue(d, month: Self.day(2026, 10, 1), today: sep).map(\.recurring.name)
                 == ["Netflix", "Car insurance", "Salary", "Rent"])
+    }
+
+    @Test func theRecurringCalendarDotsABillOnTheDayItsMoneyMoves() {
+        var d = AppData.empty
+        d.cards = [CreditCard(name: "Card", dueDay: 27, debt: 0, closingDay: 15)]
+        d.recurring = [
+            // Sun 20 Dec 2026: a bank debit leaves on Mon 21.
+            Recurring(name: "Electricity", amount: 6_000, kind: "expense", category: "utilities", day: 20, paidBy: "Bank"),
+            // On a card it keeps its day: the card's statement carries it.
+            Recurring(name: "Phone", amount: 3_000, kind: "expense", category: "utilities", day: 20, paidBy: "Card"),
+            // Thu 31 Dec 2026 is a bank holiday: it leaves in January.
+            Recurring(name: "Water", amount: 2_000, kind: "expense", category: "utilities", day: 31, paidBy: "Bank"),
+        ]
+        let dec = Self.day(2026, 12, 1)
+        let due = Finance.recurringDue(d, month: dec, today: dec)
+        #expect(due.first { $0.recurring.name == "Electricity" }!.moved)
+        #expect(!due.first { $0.recurring.name == "Phone" }!.moved)
+        let water = due.first { $0.recurring.name == "Water" }!
+        #expect(water.moved)
+        // The list keeps Water in December, the month it was typed for…
+        #expect(due.contains { $0.recurring.name == "Water" })
+        let december = Finance.recurringCalendar(d, month: dec, today: dec)
+        #expect(december[21]?.map(\.recurring.name) == ["Electricity"])
+        #expect(december[20]?.map(\.recurring.name) == ["Phone"])
+        // …but the calendar dots it on the day it leaves (decision #53), which
+        // is January's: it was kept on the 31st, a day nothing moved.
+        #expect(december[31] == nil)
+        let jan = Self.day(2027, 1, 1)
+        let january = Finance.recurringCalendar(d, month: jan, today: dec)
+        let leaves = Calendar.book.component(.day, from: water.paidOn)
+        #expect(Calendar.book.isDate(water.paidOn, equalTo: jan, toGranularity: .month))
+        #expect(january[leaves]?.contains { $0.recurring.name == "Water" && Calendar.book.component(.month, from: $0.date) == 12 } == true)
+    }
+
+    @Test func aSalaryPaidEarlyIsDottedInTheMonthItLands() {
+        var d = AppData.empty
+        // Sun 1 Mar 2026: the salary lands on Fri 27 Feb.
+        d.recurring = [Recurring(name: "Salary", amount: 300_000, kind: "income", category: "salary", day: 1, paidBy: "Bank")]
+        let feb = Self.day(2026, 2, 1), mar = Self.day(2026, 3, 1)
+        let february = Finance.recurringCalendar(d, month: feb, today: feb)
+        // March's salary is February's dot; February's own (Sun 1 Feb) landed
+        // on Fri 30 Jan and is not on this page.
+        #expect(february.keys.sorted() == [27])
+        #expect(february[27]?.map { Calendar.book.component(.month, from: $0.date) } == [3])
+        #expect(Finance.recurringIncomeByDay(february) == [27: 300_000])
+        #expect(Finance.recurringCalendar(d, month: mar, today: feb)[1] == nil)
     }
 
     @Test func aDayAddsUpWithoutItsMoves() {
@@ -329,18 +431,6 @@ struct LedgerTests {
         #expect(Finance.reviewQueue(a).uncategorised == 3)
         a.transactions![1].source = .email
         #expect(Finance.reviewQueue(a).source == nil)
-    }
-
-    @Test func theFixedCardListsThePayPeriodsBills() {
-        var a = ledger()
-        a.recurring = (a.recurring ?? []) + [Recurring(name: "Netflix", amount: 1_590, kind: "expense", category: "subscription", day: 3, paidBy: "Card")]
-        // Pay period 25 Aug – 24 Sep on the 6th: rent on the 27th and insurance
-        // on the 30th of August, Netflix on 3 September.
-        let f = Finance.fixedInPayPeriod(a, today: today)
-        #expect(f.bills.map(\.recurring.name) == ["Rent", "Insurance"])
-        #expect(f.bills.allSatisfy { $0.done })
-        #expect(f.subscriptions == 1_590)
-        #expect(f.subscriptionCount == 1)
     }
 
     /// A card with no closing day reads living off its typed figure while that

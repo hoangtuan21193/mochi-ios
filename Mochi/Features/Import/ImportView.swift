@@ -33,15 +33,20 @@ struct ImportView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     if let imported { doneCard(imported) } else {
                         // A wide sheet: the sheet pasted on the left, what it
-                        // will bring in on the right (decision #41).
+                        // will bring in on the right (decision #41). Until
+                        // something is pasted the example holds the right
+                        // column, which otherwise stood empty; one column
+                        // reads source, example, preview either way.
                         AdaptiveColumns(spacing: 10) {
                             sourceCard
-                            exampleCard
+                            if preview != nil { exampleCard }
                         } trailing: {
                             if let preview {
                                 previewCard(preview)
                                 if !preview.channels.isEmpty { channelsCard(preview) }
                                 importButton(preview)
+                            } else {
+                                exampleCard
                             }
                         }
                     }
@@ -116,8 +121,13 @@ struct ImportView: View {
         // Each half is looked up on its own, so a translation can rebuild the
         // sentence its own way without the join being copy of its own.
         var first = String(localized: "This takes the \(batch.count) imported items back out.")
-        if batch.updatedCount > 0 {
-            first += " " + String(localized: "The \(batch.updatedCount) items it marked sold go back to how they were.")
+        let back = store.updatesToPutBack(batch).count
+        if back > 0 {
+            first += " " + String(localized: "The \(back) items it marked sold go back to how they were.")
+        }
+        let changed = store.updatesChangedSince(batch)
+        if changed > 0 {
+            first += " " + String(localized: "\(changed) items it marked sold have changed since, and stay as they are.")
         }
         if let made = batch.createdChannels, !made.isEmpty {
             return first + " " + String(localized: "The \(made.count) channels it created go too.")
@@ -138,11 +148,11 @@ struct ImportView: View {
     private var undoMessage: String {
         // Sentence by sentence: which ones appear depends on what the import
         // created, so each is looked up on its own and joined after.
-        var text = String(localized: "Everything this import just wrote goes back out of Inventory.")
+        var text = String(localized: "Everything this import just wrote goes back out of the book.")
         if let made = lastBatch?.createdChannels, !made.isEmpty {
             text += " " + String(localized: "The \(made.count) channels it created go with it, unless something else is using them by then.")
             if let wallets = lastBatch?.createdWallets, !wallets.isEmpty {
-                text += " " + String(localized: "Their \(wallets.count) wallets go too, as long as no money has landed in them.")
+                text += " " + String(localized: "Their \(wallets.count) accounts go too, as long as no money has landed in them.")
             }
         }
         return text + " " + String(localized: "This cannot be undone.")
@@ -174,7 +184,7 @@ struct ImportView: View {
                 .overlay(RoundedRectangle(cornerRadius: Organic.rInner).stroke(Organic.n300, lineWidth: Organic.stroke))
                 .overlay(alignment: .topLeading) {
                     if text.isEmpty {
-                        Text("Name\tCategory\tStatus\tDate\tBuy\tCard\tEst\tChannel…")
+                        Text("Name · Category · Status · Date · Buy · Card · Worth · Channel…")
                             .font(Organic.mono)
                             .foregroundStyle(Organic.n500)
                             .padding(.horizontal, 13).padding(.vertical, 16)
@@ -193,7 +203,10 @@ struct ImportView: View {
                     guard let pasted = strings.first else { return }
                     Task { @MainActor in text = pasted; source = "Pasted" }
                 }
-                .buttonBorderShape(.capsule)
+                // The system draws this one; at large size with Open file's
+                // corners it stands as its pair rather than a small capsule.
+                .buttonBorderShape(.roundedRectangle(radius: Organic.rInner))
+                .controlSize(.large)
                 .labelStyle(.titleAndIcon)
                 .tint(Organic.n200)
                 .frame(maxWidth: .infinity)
@@ -218,22 +231,29 @@ struct ImportView: View {
             HelpText("Two example rows, using your own card and channel names. One for sale, one already sold.")
                 .padding(.bottom, 8)
 
-            // One Text per line, each held to a single line, so the columns
+            // One cell per column, each held to a single line, so the columns
             // stay in columns and the block scrolls sideways instead of
-            // wrapping into unreadable paragraphs.
+            // wrapping into unreadable paragraphs. A tab drawn as text gave
+            // no gap at all between some columns ("Buy Bought fromCard").
+            let rows = store.importExample.components(separatedBy: "\n").map { $0.components(separatedBy: "\t") }
             ScrollView(.horizontal, showsIndicators: true) {
-                VStack(alignment: .leading, spacing: 3) {
-                    ForEach(Array(store.importExample.components(separatedBy: "\n").enumerated()), id: \.offset) { index, line in
-                        Text(line)
-                            .font(Organic.mono)
-                            .fontWeight(index == 0 ? .bold : .regular)
-                            .lineLimit(1)
-                            .fixedSize(horizontal: true, vertical: false)
-                            .textSelection(.enabled)
+                Grid(alignment: .leading, horizontalSpacing: Organic.Space.l, verticalSpacing: 3) {
+                    ForEach(Array(rows.enumerated()), id: \.offset) { index, cells in
+                        GridRow {
+                            ForEach(Array(cells.enumerated()), id: \.offset) { _, cell in
+                                Text(verbatim: cell)
+                                    .font(index == 0 ? Organic.mono.bold() : Organic.mono)
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
+                            }
+                        }
                     }
                 }
+                .textSelection(.enabled)
+                // Not capped to a readable width: in a sideways scroll view the
+                // cap became the content's width, and lines longer than it
+                // could not be scrolled to.
                 .padding(11)
-                .readableWidth()
             }
             .background(Organic.n100, in: RoundedRectangle(cornerRadius: Organic.rInner, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Organic.rInner).stroke(Organic.n300, lineWidth: Organic.stroke))
@@ -268,7 +288,7 @@ struct ImportView: View {
                     .padding(.vertical, 5)
                     .overlay(alignment: .top) { Hairline() }
                 }
-                HelpText("Columns you leave out are fine. Without a header row the order above is assumed.")
+                HelpText("Without a header row, columns are read in the order above.")
                     .padding(.top, 8)
             }
         }
@@ -281,8 +301,10 @@ struct ImportView: View {
             HStack {
                 Text("Read \(preview.rows.count) row(s)").font(Organic.title)
                 Spacer()
-                Text(preview.recognisedHeader ? "Header row found" : "No header row")
-                    .font(Organic.meta).foregroundStyle(Organic.n600)
+                // Only the missing header is news; a found one changes nothing to do.
+                if !preview.recognisedHeader {
+                    Text("No header row").font(Organic.meta).foregroundStyle(Organic.n600)
+                }
             }
             columnSummary(preview)
             if preview.duplicateCount > 0 || preview.updateCount > 0 { duplicateBar(preview) }
@@ -335,7 +357,7 @@ struct ImportView: View {
     private func duplicateBar(_ preview: Store.ImportPreview) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             if preview.duplicateCount > 0 {
-                HelpText("\(preview.duplicateCount) are the same purchase as something you already have, or a row this sheet repeats — same item, same purchase date, same market. They are off by default; a row that only shares a name or a date is a different purchase and comes in.")
+                HelpText("\(preview.duplicateCount) look like something you already have (same name, date and shop). Off unless you import anyway.")
                 HStack(spacing: 5) {
                     Button { setDuplicates(included: false) } label: {
                         Chip(label: Text("Skip them"), selected: preview.includedDuplicateCount == 0)
@@ -354,7 +376,7 @@ struct ImportView: View {
                 }
             }
             if preview.updateCount > 0 {
-                HelpText("\(preview.updateCount) say sold for a purchase already in your book. They add nothing — they mark the item you have as sold, and are on by default because the sheet knows the sale and the book does not.")
+                HelpText("\(preview.updateCount) say sold for something already in your book; they mark it sold.")
                     .padding(.top, preview.duplicateCount > 0 ? 6 : 0)
                 HStack(spacing: 5) {
                     Button { setUpdates(included: true) } label: {
@@ -409,7 +431,11 @@ struct ImportView: View {
                         Badge(row.duplicate.tag, tone: row.isDuplicate ? .accent : .neutral)
                     }
                     Spacer()
-                    Text(store.format(row.item.buyPrice) + " → " + store.format(row.item.estimatedPrice))
+                    // A sold row says what it sold for; the estimate is only
+                    // a guess for what is still owned.
+                    Text(store.format(row.item.buyPrice) + " → "
+                         + (row.item.sale.map { String(localized: "sold \(store.format($0.price))") }
+                            ?? store.format(row.item.estimatedPrice)))
                         .font(Organic.captionStrong)
                 }
                 Text(verbatim: subtitle(row)).font(Organic.meta).foregroundStyle(Organic.n600)
@@ -434,8 +460,11 @@ struct ImportView: View {
         if !row.item.cardName.isEmpty { bits.append(row.item.cardName) }
         if !row.item.plannedChannel.isEmpty { bits.append(row.item.plannedChannel) }
         bits.append(row.item.isSold ? String(localized: "sold")
-                    : (row.item.keep ? String(localized: "keeping") : String(localized: "for sale")))
-        bits.append(row.item.boughtOn.formatted(date: .numeric, time: .omitted))
+                    : (row.item.keep ? String(localized: "mine") : String(localized: "in stock")))
+        // As the Stock rows write a day: "24 Feb", the year only when it is not this one.
+        let sameYear = Calendar.book.isDate(row.item.boughtOn, equalTo: .now, toGranularity: .year)
+        bits.append(sameYear ? row.item.boughtOn.formatted(.dateTime.day().month(.abbreviated))
+                             : row.item.boughtOn.formatted(.dateTime.day().month(.abbreviated).year()))
         return bits.joined(separator: " · ")
     }
 
@@ -444,14 +473,37 @@ struct ImportView: View {
     /// The one action on the screen, so it sits on the background rather than
     /// inside the card of the last option that happens to precede it.
     private func importButton(_ preview: Store.ImportPreview) -> some View {
-        PrimaryButton(title: "Import \(preview.includedCount) item(s)") {
-            guard let current = self.preview else { return }
-            imported = store.commitImport(current, source: source, channelPlans: plans(current))
-            lastBatch = store.importHistory.first
+        VStack(alignment: .leading, spacing: Organic.Space.s) {
+            if preview.includedCount > 0 {
+                Text(verbatim: outcome(preview)).font(Organic.meta).foregroundStyle(Organic.n600)
+            }
+            commitButton(preview)
         }
         .padding(.top, 2)
-        .disabled(preview.includedCount == 0)
-        .opacity(preview.includedCount == 0 ? 0.5 : 1)
+    }
+
+    /// What pressing Import does to the book, said before the button: what
+    /// comes in new, what of yours it marks sold, and the way back.
+    private func outcome(_ preview: Store.ImportPreview) -> String {
+        let marked = preview.includedUpdateCount
+        let added = preview.includedCount - marked
+        var bits: [String] = []
+        if added > 0 { bits.append(String(localized: "Adds \(added) item(s)")) }
+        if marked > 0 { bits.append(String(localized: "marks \(marked) of yours sold")) }
+        bits.append(String(localized: "undo from Import history"))
+        return bits.joined(separator: " · ")
+    }
+
+    private func commitButton(_ preview: Store.ImportPreview) -> some View {
+        PrimaryButton(title: "Import \(preview.includedCount) item(s)") {
+            guard let current = self.preview else { return }
+            let landed = store.commitImport(current, source: source, channelPlans: plans(current))
+            imported = landed
+            // Nothing landed records no batch: the first in the history is
+            // then an earlier import, and its count and Undo are not this one's.
+            lastBatch = landed > 0 ? store.importHistory.first : nil
+        }
+        .disabled(preview.includedCount == 0 || !channelsReady(preview))
     }
 
     // MARK: - Channels the sheet brings
@@ -467,8 +519,9 @@ struct ImportView: View {
         let total = preview.channels.count
         return Card {
             Text("Sales channels in this sheet").font(Organic.title)
-            HelpText(channelsIntro(total: total, creating: creating))
-                .padding(.bottom, 4)
+            if let intro = channelsIntro(total: total, creating: creating) {
+                HelpText(intro).padding(.bottom, 4)
+            }
             ForEach(preview.channels) { use in channelRow(use) }
             if creating > 0 {
                 Text("A fee is what the marketplace keeps: Mercari 10%, PayPay Flea 5%, Y!Auction 8.8%. Leave it 0 if unsure — Settings can fix it later.")
@@ -477,15 +530,14 @@ struct ImportView: View {
         }
     }
 
-    private func channelsIntro(total: Int, creating: Int) -> LocalizedStringKey {
+    /// Nil when every channel matched: each row already says "Already in your book" beside Change.
+    private func channelsIntro(total: Int, creating: Int) -> LocalizedStringKey? {
         if store.data.channels.isEmpty {
             return total == 1
-                ? "Your book has no channels yet, so this one is created on import. Type its fee; a wallet for its money is made alongside."
-                : "Your book has no channels yet, so all \(total) are created on import. Type each fee; a wallet for each is made alongside."
+                ? "Your book has no channels yet, so this one is created on import. Type its fee; an account for its money is made alongside."
+                : "Your book has no channels yet, so all \(total) are created on import. Type each fee; an account for each is made alongside."
         }
-        if creating == 0 {
-            return "All \(total) were matched to channels you already have. Tap a match to change it."
-        }
+        if creating == 0 { return nil }
         let matched = total - creating
         return "\(matched) matched channels you already have; \(creating) are new and will be created. A new name that is really one of yours misspelt can be pointed at it."
     }
@@ -533,6 +585,10 @@ struct ImportView: View {
                 }
             }
             outcomeLine(use, creating: creating, isPoints: isPoints)
+            if creating, !newRateIsValid(use) {
+                HelpText(newRate(use) == nil ? "Type the fee as a number." : "A fee has to leave something of the price: under 100%.",
+                         tone: .warning)
+            }
         }
         .padding(.vertical, 9)
         .overlay(alignment: .top) { Hairline() }
@@ -543,7 +599,7 @@ struct ImportView: View {
     private func outcomeLine(_ use: Store.ChannelUse, creating: Bool, isPoints: Bool) -> some View {
         HStack(spacing: 6) {
             if creating {
-                Badge("NEW", tone: .accent)
+                Badge("New", tone: .accent)
                 Text(isPoints ? "Created as a point channel" : "Created on import")
                     .font(Organic.caption).foregroundStyle(Organic.n700)
             } else {
@@ -580,6 +636,25 @@ struct ImportView: View {
         }
     }
 
+    /// The fee typed for a channel the import will create: blank is 0, and
+    /// nil is text that is not a number.
+    private func newRate(_ use: Store.ChannelUse) -> Double? {
+        let typed = (newChannelRates[use.written] ?? "").replacingOccurrences(of: "%", with: "")
+            .replacingOccurrences(of: "％", with: "")
+        return typed.trimmingCharacters(in: .whitespaces).isEmpty ? 0 : Finance.parseRate(typed)
+    }
+
+    /// The same check the channel forms make: a fee under 100%, a number.
+    private func newRateIsValid(_ use: Store.ChannelUse) -> Bool {
+        guard let rate = newRate(use) else { return false }
+        return Finance.isValidChannelRate(rate, isPoints: newChannelPoints.contains(use.written))
+    }
+
+    /// Every channel the import will create has a fee it can use.
+    private func channelsReady(_ preview: Store.ImportPreview) -> Bool {
+        preview.channels.allSatisfy { !willCreate($0) || newRateIsValid($0) }
+    }
+
     /// One decision per written name, for the commit.
     private func plans(_ preview: Store.ImportPreview) -> [String: Store.ImportChannelPlan] {
         var out: [String: Store.ImportChannelPlan] = [:]
@@ -587,11 +662,7 @@ struct ImportView: View {
             if let t = target(use) {
                 out[use.written] = .use(t)
             } else {
-                let typed = (newChannelRates[use.written] ?? "")
-                    .replacingOccurrences(of: "%", with: "")
-                    .replacingOccurrences(of: ",", with: ".")
-                    .trimmingCharacters(in: .whitespaces)
-                out[use.written] = .create(rate: Double(typed) ?? 0,
+                out[use.written] = .create(rate: newRate(use) ?? 0,
                                            isPoints: newChannelPoints.contains(use.written))
             }
         }
@@ -603,7 +674,7 @@ struct ImportView: View {
         VStack(alignment: .leading, spacing: 10) {
             Card(fill: Organic.s100) {
                 // Added and overwritten are counted apart: a row that marks an
-                // item you already own as sold added nothing to Inventory, and
+                // item you already own as sold added nothing to Stock, and
                 // calling it "imported" would send you looking for a new item.
                 let added = lastBatch?.count ?? count
                 let updated = lastBatch?.updatedCount ?? 0
@@ -613,10 +684,10 @@ struct ImportView: View {
                     Text("\(updated) item(s) you already had are now marked sold, from the rows that said so.")
                         .font(Organic.caption).foregroundStyle(Organic.s900).padding(.top, 2)
                 }
-                Text("They are in Inventory now. Any item's category, date or channel can be changed from its own page.")
+                Text("They are in Stock now. Any one’s category, date or channel can be changed from its own page.")
                     .font(Organic.caption).foregroundStyle(Organic.s900).padding(.top, 2)
                 if let made = lastBatch?.createdChannels, !made.isEmpty {
-                    Text("Created \(made.count) sales channels: \(createdChannelSummary(made)), each paying into its own wallet. Editable in Settings.")
+                    Text("Created \(made.count) sales channels: \(createdChannelSummary(made)), each paying into its own account. Editable in Settings.")
                         .font(Organic.caption).foregroundStyle(Organic.s900).padding(.top, 6)
                 }
                 PrimaryButton(title: "Done") { dismiss() }.padding(.top, 10)
@@ -626,7 +697,7 @@ struct ImportView: View {
             // An import that only marked things sold added nothing, and still
             // has to be undoable.
             if let batch = lastBatch,
-               !store.remainingItems(of: batch).isEmpty || batch.updatedCount > 0 {
+               !store.remainingItems(of: batch).isEmpty || !store.updatesToPutBack(batch).isEmpty {
                 Card {
                     Text("Wrong sheet?").font(Organic.title)
                     HelpText(verbatim: undoCardBody(batch)).padding(.top, 4)
@@ -657,13 +728,13 @@ struct ImportView: View {
     private var looseCategoriesCard: some View {
         Group {
             SectionHeader(title: "Categories from the sheet",
-                          subtitle: "Labels on the items, not categories yet. Making one real gives it an attribute checklist; leaving it alone changes nothing.")
+                          subtitle: "Names from the sheet. Add one as a category to give it its own questions; leaving it changes nothing.")
             Card(padding: .list) {
                 ForEach(Array(store.looseCategoryNames.enumerated()), id: \.element) { index, name in
                     HStack {
                         Text(name).font(Organic.row)
                         Spacer()
-                        HelpText("\(store.data.items.filter { $0.categoryName == name }.count) item(s)")
+                        HelpText("\(store.data.items.filter { $0.categoryName == name }.count) items")
                         MiniButton(title: "Add", style: .accent) {
                             store.addCategory(Category(name: name, attributes: []))
                         }

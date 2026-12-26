@@ -1,6 +1,6 @@
 # Backup cục bộ — Design doc
 
-Trạng thái: **đã triển khai** · Code: `Store.save/load/replaceBook/exportBookFile` · UI: Settings → Backups, Data
+Trạng thái: **đã triển khai** · Code: `Store.save/load/replaceBook/exportBookFile` · UI: Settings › Your data (Export, Import, Backups); Settings › Start over (erase)
 
 ## Context and motivation
 
@@ -29,9 +29,9 @@ Non-goals (v1):
 | `save()` lần đầu trong ngày | copy `mochi.json` → `backups/mochi-YYYY-MM-DD.json`, rồi ghi atomic |
 | `save()` lần sau trong ngày | chỉ ghi |
 | Quá 30 bản | xoá bản cũ nhất |
-| `load()` lỗi decode | copy sang `mochi.unreadable.json` (nếu chưa có), `loadFailed = true`, báo lỗi, giữ book trong bộ nhớ |
-| Settings → Export | màn Export book: chọn phần → `exportBookFile(groups:)` → `mochi-book-YYYY-MM-DD.mochi` → share sheet ([book-transfer.md](book-transfer.md)) |
-| Settings → Import, hoặc mở file .mochi từ ngoài | màn Import book: chọn phần, Replace/Merge, xác nhận → `importBook`: bản sao có giờ rồi ghi |
+| `load()` lỗi decode | copy sang `mochi.unreadable-<yyyy-MM-dd-HHmmss>.json` (file rescue cùng nội dung thì dùng lại), `loadFailed = true`, báo lỗi, giữ book trong bộ nhớ, `save()` không ghi cho tới khi khôi phục / import / xoá hết |
+| Your data → Export | màn Export book: chọn phần → `exportBookFile(groups:)` → `mochi-book-YYYY-MM-DD.mochi` → share sheet ([book-transfer.md](book-transfer.md)) |
+| Your data → Import, hoặc mở file .mochi từ ngoài | màn Import book: chọn phần, Replace/Merge, xác nhận → `importBook`: bản sao có giờ rồi ghi |
 | Earlier copies | `replaceBook(with:)`: copy book hiện tại vào `mochi-YYYY-MM-DD-HHmm.json` rồi thay cả sổ |
 
 ## Error handling and UX

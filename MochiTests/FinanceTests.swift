@@ -91,6 +91,30 @@ struct FinanceTests {
         #expect(c.projectedNext == 300_000 + 180_000 + 120_000)
     }
 
+    @Test func livingChargedThisCycleIsNotProjectedAgain() {
+        // The typed statement holds ¥120,000 of living. ¥30,000 of groceries
+        // already charged since the closing is part of the next statement's
+        // month of living, not ¥30,000 on top of a whole month more. A
+        // belonging and a posted bill are not living and take nothing off.
+        var a = book()
+        a.transactions = [
+            Transaction(date: Self.day(2026, 9, 1), amount: -30_000, kind: .spend, account: "Card", merchant: "Life"),
+            Transaction(date: Self.day(2026, 9, 2), amount: -50_000, kind: .asset, account: "Card", merchant: "Shop"),
+            Transaction(date: Self.day(2026, 9, 3), amount: -8_000, kind: .spend, account: "Card", merchant: "Gym",
+                        scheduleID: "gym"),
+        ]
+        let c = Finance.cycle(for: a.cards[0], a, today: today)
+        #expect(c.unbilledLiving == 30_000)
+        #expect(c.unbilled == 180_000 + 30_000 + 50_000 + 8_000)
+        #expect(c.projectedNext == c.unbilled + 120_000 - 30_000)
+
+        // Living past the month's estimate adds no more than was charged.
+        a.transactions?.append(Transaction(date: Self.day(2026, 9, 4), amount: -100_000, kind: .spend,
+                                           account: "Card", merchant: "Life"))
+        let d = Finance.cycle(for: a.cards[0], a, today: today)
+        #expect(d.projectedNext == d.unbilled)
+    }
+
     // MARK: net worth
 
     @Test func cardStockPurchaseMovesNetWorthByMarginOnly() {
@@ -135,16 +159,6 @@ struct FinanceTests {
         #expect(Finance.installmentPrincipal(a, today: today) == 50_000 - 12_000 * 5 / 12)
     }
 
-    @Test func loansEnterNetWorthBothWays() {
-        var a = book()
-        a.loans = [Loan(person: "A", direction: 1, amount: 120_000, currency: "JPY"),
-                   Loan(person: "B", direction: -1, amount: 2_000_000, currency: "JPY"),
-                   Loan(person: "C", direction: -1, amount: 5_000_000, currency: "VND")]
-        let w = Finance.netWorth(a, today: today)
-        #expect(w.receivables == 120_000)
-        #expect(w.loansYouOwe == 2_000_000)
-    }
-
     // MARK: sales
 
     @Test func realizedProfitIsRevenueMinusCostFeesAndShipping() {
@@ -153,7 +167,7 @@ struct FinanceTests {
         let net = Finance.netProceeds(item, channelName: "Mercari", price: 330_000, book())
         #expect(net == 330_000 - 33_000 - 2_000)
         item.sale = SaleRecord(price: 330_000, channel: "Mercari", net: net, date: Self.day(2026, 9, 3), shipping: 2_000)
-        #expect(Finance.realizedProfit(item) == -5_000)
+        #expect(Finance.realizedProfit(item, book()) == -5_000)
         var a = book(); a.items = [item]
         let month = Calendar.current.dateInterval(of: .month, for: today)!
         #expect(Finance.realizedSalesProfit(a, in: month) == -5_000)
@@ -181,7 +195,7 @@ struct FinanceTests {
         let month = Calendar.current.dateInterval(of: .month, for: today)!
         #expect(Finance.realizedSalesProfit(a, in: month) == -45_266)
         #expect(Finance.pointsEarned(a, in: month) == 94_328)
-        #expect(Finance.resaleBusiness(a, today: today).realizedThisMonth == -45_266)
+        #expect(Finance.businessResult(a, in: month).profit == -45_266)
         // Points are not cash and not net worth: only the yen moved.
         #expect(Finance.cashNow(a) == 500_000)
         #expect(Finance.netWorth(a, today: today).assets == 500_000)
@@ -441,19 +455,30 @@ struct FinanceTests {
         // still known: a gap in the balances is not a gap in the history.
         #expect(june?.cash == nil)
         #expect(months.first { Calendar.current.isDate($0.month, equalTo: Self.day(2026, 8, 1), toGranularity: .month) }?.cash == nil)
-        #expect(months.last?.cash == 500_000)
-        #expect(months.last?.netWorth == 520_000)
+        // This month is today's figures, not its first-launch snapshot.
+        #expect(months.last?.cash == Finance.cashNow(a))
+        #expect(months.last?.netWorth == Finance.netWorth(a, today: today).total)
+        #expect(months.last?.netWorth != 520_000)
+    }
+
+    @Test func thisMonthsPointFollowsNetWorthAfterASpend() {
+        var a = book()
+        a.snapshots = [Finance.snapshot(a, today: Self.day(2026, 9, 1))]
+        a.wallets.append(Wallet(name: "Cash", balance: 40_000))
+        let point = Finance.history(a, months: 1, today: today).last
+        #expect(point?.netWorth == Finance.netWorth(a, today: today).total)
+        #expect(point?.cash == Finance.cashNow(a))
     }
 
     @Test func aMonthWithTwoSnapshotsReportsTheLater() {
         var a = book()
-        a.snapshots = [CashSnapshot(date: Self.day(2026, 9, 1), cash: 100_000, cardDebt: 0,
+        a.snapshots = [CashSnapshot(date: Self.day(2026, 8, 1), cash: 100_000, cardDebt: 0,
                                     installmentDebt: 0, netWorth: 100_000),
-                       CashSnapshot(date: Self.day(2026, 9, 4), cash: 250_000, cardDebt: 0,
+                       CashSnapshot(date: Self.day(2026, 8, 4), cash: 250_000, cardDebt: 0,
                                     installmentDebt: 0, netWorth: 250_000)]
         // A book restored mid-month can hold two readings; the later one is
         // the truer answer to "where did the month end up".
-        #expect(Finance.history(a, months: 1, today: today).last?.cash == 250_000)
+        #expect(Finance.history(a, months: 2, today: today).first?.cash == 250_000)
     }
 
     @Test func periodSummaryIsThatWindowAndNothingElse() {
@@ -653,14 +678,6 @@ struct FinanceTests {
         #expect(Finance.installmentRemaining(a, today: today) == 600_000 - 6 * 10_000)
     }
 
-    @Test func receivableWithDateIsIncoming() {
-        var a = book()
-        a.loans = [Loan(person: "A", direction: 1, amount: 120_000, currency: "JPY", expectedOn: Self.day(2026, 9, 20)),
-                   Loan(person: "B", direction: 1, amount: 50_000, currency: "JPY")]
-        let s = Finance.safeToSpend(a, horizon: .days(30), today: today)
-        #expect(s.incoming == 450_000 + 120_000)
-    }
-
     @Test func forecastFindsTheLowestDay() {
         let f = Finance.projectedCashBalance(book(), to: Finance.Horizon.days(30).end(book(), today: today), today: today)
         // 500,000 → Sep 10 pays 300,000 → 200,000 (lowest) → Sep 25 +450,000 → Sep 30 −20,000.
@@ -708,10 +725,9 @@ struct FinanceTests {
                         estimatedPrice: 330_000, plannedChannel: "Mercari")]
         a.installments = [Installment(name: "Body", principal: 600_000, months: 60, firstAmount: 10_000,
                                       firstDate: Self.day(2026, 3, 27))]
-        a.loans = [Loan(person: "A", direction: 1, amount: 120_000, currency: "JPY")]
         let w = Finance.netWorth(a, today: today)
-        #expect(w.assets == w.cash + w.inventory + w.receivables)
-        #expect(w.liabilities == w.cardDebt + w.unbilledCharges + w.installmentPrincipal + w.loansYouOwe)
+        #expect(w.assets == w.cash + w.inventory)
+        #expect(w.liabilities == w.cardDebt + w.unbilledCharges + w.installmentPrincipal)
         #expect(w.total == w.assets - w.liabilities)
         // Paying the card moves cash and debt together: net worth unchanged.
         var paid = a
@@ -743,7 +759,8 @@ struct CompatibilityTests {
      "cards":[{"id":"c1","name":"Saison","dueDay":4,"limit":0,"debt":398000}],
      "channels":[{"id":"s1","name":"Mercari","rate":10}],
      "categories":[],"owners":[{"id":"me","name":"Me"}],
-     "loans":[{"id":"l1","person":"A","direction":1,"amount":120000,"currency":"JPY"}],
+     "loans":[{"id":"l1","person":"A","direction":1,"amount":120000,"currency":"JPY",
+               "history":[{"id":"e1","date":700000000,"title":"Lent","amount":"¥120,000"}]}],
      "ledger":[],
      "installments":[{"id":"p1","name":"Body","principal":298000,"months":60,"firstAmount":5900,"firstDate":700000000}],
      "currency":"¥","language":"system","autoBackup":true,"defaultTransferFee":210,"defaultShippingFee":1000}
@@ -753,7 +770,7 @@ struct CompatibilityTests {
         let a = try JSONDecoder().decode(AppData.self, from: Data(version1.utf8))
         #expect(a.wallets.count == 1)
         #expect(a.cards[0].closingDay == nil)
-        #expect(a.installments?.first?.feeTotal == 0)
+        #expect(a.installments?.first?.feeTotal == 0 && a.installments?.first?.payDay == nil)
         #expect(a.loans[0].expectedOn == nil)
         #expect(a.recurring == nil && a.snapshots == nil)
         #expect(a.safetyBuffer == 0 && a.horizon == "30d" && a.schemaVersion == 1)
@@ -763,6 +780,14 @@ struct CompatibilityTests {
         #expect(a.lookUpListings == nil && a.items.allSatisfy { $0.link == nil })
         #expect(a.investments?.allSatisfy { $0.quantity == nil && $0.pricedAt == nil } ?? true)
         #expect(Finance.cashNow(a) == 500_000)
+        // A loan event from before it carried its figure as a number.
+        #expect(a.loans[0].history.count == 1 && a.loans[0].history[0].value == nil)
+        // A transaction from a schema-2 book written before taps kept the
+        // Wallet card's name.
+        let t = try JSONDecoder().decode(Transaction.self, from: Data("""
+            {"id":"t1","date":700000000,"amount":-1200,"kind":"spend","account":"Bank","source":"applePay"}
+            """.utf8))
+        #expect(t.walletCard == nil && t.account == "Bank")
     }
 
     @Test func currentBookRoundTrips() throws {
@@ -771,5 +796,55 @@ struct CompatibilityTests {
         #expect(back.recurring?.count == AppData.sample.recurring?.count)
         #expect(back.cards.map(\.closingDay) == AppData.sample.cards.map(\.closingDay))
         #expect(back.safetyBuffer == AppData.sample.safetyBuffer)
+    }
+}
+
+extension FinanceTests {
+    // MARK: fees, counts, pay periods, plans
+
+    /// The fee is rounded down (切り捨て) and the payout is the price less it:
+    /// 2,001 at 7% is a ¥140 fee and ¥1,861 paid out, not ¥1,860.
+    @Test func netProceedsIsThePriceLessTheRoundedDownFee() {
+        var a = AppData()
+        a.channels = [SalesChannel(name: "Mercari", rate: 7)]
+        a.defaultShippingFee = 0
+        let item = Item(name: "Case", boughtOn: today, buyPrice: 1_000, cardName: "", estimatedPrice: 2_000, plannedChannel: "Mercari")
+        #expect(Finance.commission(item, channelName: "Mercari", a) == 140)
+        #expect(Finance.netProceeds(item, channelName: "Mercari", a) == 1_860)
+        #expect(Finance.commission(item, channelName: "Mercari", price: 2_001, a) == 140)
+        #expect(Finance.netProceeds(item, channelName: "Mercari", price: 2_001, a) == 1_861)
+    }
+
+    /// Home's "N things · would bring now" counts what that figure adds up:
+    /// a thing planned for a points channel adds nothing to it.
+    @Test func thingsToSellCountsOnlyWhatTheFigureAddsUp() {
+        var a = book()
+        a.channels.append(SalesChannel(name: "MapCamera", rate: 10, isPoints: true))
+        a.items = [
+            Item(name: "Lens", boughtOn: today, buyPrice: 1_000, cardName: "", estimatedPrice: 2_000, plannedChannel: "Mercari"),
+            Item(name: "Body", boughtOn: today, buyPrice: 1_000, cardName: "", estimatedPrice: 2_000, plannedChannel: "MapCamera"),
+        ]
+        #expect(Finance.stockForCash(a).map(\.name) == ["Lens"])
+    }
+
+    /// A yearly bonus is no payday: with no monthly income the pay period is
+    /// the calendar month.
+    @Test func aYearlyBonusAloneSetsNoPayPeriod() {
+        var a = AppData()
+        a.recurring = [Recurring(name: "Bonus", amount: 600_000, kind: "income", category: "salary", day: 10, paidBy: "Bank", month: 6)]
+        #expect(Finance.payday(a) == nil)
+        #expect(Finance.payPeriod(a, today: today) == Calendar.current.dateInterval(of: .month, for: today)!)
+    }
+
+    /// A closed plan debits nothing this month.
+    @Test func aClosedPlanDebitsNothing() {
+        var a = AppData()
+        var p = Installment(name: "Phone plan", principal: 120_000, months: 12, firstAmount: 10_000, firstDate: Self.day(2026, 6, 20))
+        let month = Calendar.current.dateInterval(of: .month, for: today)!
+        a.installments = [p]
+        #expect(Finance.installmentDebits(a, in: month, today: today) == 10_000)
+        p.closed = true
+        a.installments = [p]
+        #expect(Finance.installmentDebits(a, in: month, today: today) == 0)
     }
 }

@@ -47,8 +47,8 @@ final class NearbyPlace: NSObject, CLLocationManagerDelegate {
     /// This sends the spot to Apple, as the Maps app does; nil offline.
     /// The shop a receipt came from, found on Apple Maps by what it printed:
     /// its phone number first — a match on the number is the shop itself —
-    /// then its address, taken only when one place stands there or one
-    /// carries the name partly read. Sends the number or the address to
+    /// then its address, taken only when a place there carries the name the
+    /// receipt read. Sends the number or the address to
     /// Apple; nil offline or when nothing is sure.
     static func shopName(phone: String?, address: String?, partialName: String,
                          near latitude: Double?, _ longitude: Double?) async -> (name: String, byPhone: Bool)? {
@@ -65,12 +65,20 @@ final class NearbyPlace: NSObject, CLLocationManagerDelegate {
         if let address, let spot = try? await CLGeocoder().geocodeAddressString(address).first?.location {
             let request = MKLocalPointsOfInterestRequest(center: spot.coordinate, radius: 40)
             let items = (try? await MKLocalSearch(request: request).start().mapItems) ?? []
-            let key = Finance.searchKey(partialName)
-            if !key.isEmpty, let hit = items.first(where: { Finance.matches(nameKey: Finance.searchKey($0.name ?? ""), query: key) }),
-               let name = hit.name { return (name, false) }
-            if items.count == 1, let name = items[0].name { return (name, false) }
+            if let name = shop(at: items.compactMap(\.name), partialName: partialName) { return (name, false) }
         }
         return nil
+    }
+
+    /// Of the places standing at a printed address, the one whose name
+    /// carries what the receipt read. An address alone names no shop: one
+    /// building in Japan holds many, and the only place Maps lists within
+    /// 40 m is as likely the tenant next door, so with no name read, or
+    /// none that fits, the receipt's own line stays.
+    static func shop(at names: [String], partialName: String) -> String? {
+        let key = Finance.searchKey(partialName)
+        guard !key.isEmpty else { return nil }
+        return names.first { Finance.matches(nameKey: Finance.searchKey($0), query: key) }
     }
 
     static func areaName(latitude: Double, longitude: Double) async -> String? {

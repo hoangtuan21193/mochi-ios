@@ -35,11 +35,47 @@ struct Snapshot: Codable {
     var shortOn: Date? = nil
     var have: Int? = nil
     var leftAfterCards: Int? = nil
+    var profitMonth: Date? = nil
+    var profit: Int? = nil
+    var profitSold: Int? = nil
+    var profitSales: Int? = nil
+    var profitGoods: Int? = nil
+    var profitCosts: Int? = nil
+    var profitRefunds: Int? = nil
+    var profitExpenses: Int? = nil
+    var profitLastMonth: Int? = nil
+
+    /// Set by `asOf` once `until` has passed: the snapshot no longer knows
+    /// the next statement, so "no card is due" would be an all-clear it cannot give.
+    var stale: Bool? = nil
 
     struct CardDayLine: Codable {
         var date: Date
         var amount: Int
         var cards: [String]
+    }
+
+    /// The snapshot as it reads on `date`. The file is only rewritten when the
+    /// app saves, so a card day that has passed would otherwise stay in the
+    /// total and the first line until the app is opened again. A day still
+    /// counts on its own date: the debit leaves during that day. A move or a
+    /// shortfall dated before it is no longer a thing to do.
+    func asOf(_ date: Date) -> Snapshot {
+        let today = Calendar.current.startOfDay(for: date)
+        var s = self
+        s.cardDays = cardDays?.filter { $0.date >= today }
+        // "Left after" is the cash that pays the cards (bank, cash and
+        // marketplace balances) less every card due, not "You have" less the
+        // cards (decision #44). A card day that has left the list was paid out
+        // of that same cash, so both sides fell by its amount and the figure
+        // written stays true: it is left as it was.
+        s.stale = until < today
+        if let by = moveBy, by < today { s.moveBy = nil; s.moveAmount = nil }
+        if let on = shortOn, on < today {
+            s.shortOn = nil; s.shortBy = nil; s.shortAccount = nil
+            s.moveBy = nil; s.moveAmount = nil
+        }
+        return s
     }
 
     var cardsTotal: Int { (cardDays ?? []).reduce(0) { $0 + $1.amount } }
@@ -64,7 +100,12 @@ struct Snapshot: Codable {
                                                  CardDayLine(date: .now.addingTimeInterval(86_400 * 24), amount: 95_550,
                                                              cards: ["SMBC Card"])],
                                       moveAmount: 66_000, moveBy: .now.addingTimeInterval(86_400 * 7),
-                                      shortAccount: "MUFG", shortBy: 65_200, shortOn: .now.addingTimeInterval(86_400 * 11))
+                                      shortAccount: "MUFG", shortBy: 65_200, shortOn: .now.addingTimeInterval(86_400 * 11),
+                                      profitMonth: .now, profit: 48_200, profitSold: 9, profitSales: 214_000,
+                                      profitGoods: 136_500, profitCosts: 26_100, profitExpenses: 3_200, profitLastMonth: 39_700)
+
+    /// A result, with its plus: up or down is the point of it.
+    func signed(_ v: Int) -> String { (v > 0 ? "+" : "") + money(v) }
 
     /// A figure as the app prints it; a negative one with a true minus sign.
     func money(_ v: Int) -> String {
@@ -84,12 +125,24 @@ struct Entry: TimelineEntry {
 struct Provider: TimelineProvider {
     func placeholder(in context: Context) -> Entry { Entry(date: .now, snap: .placeholder) }
     func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
-        completion(Entry(date: .now, snap: Snapshot.read() ?? (context.isPreview ? .placeholder : nil)))
+        completion(Entry(date: .now, snap: Snapshot.read()?.asOf(.now) ?? (context.isPreview ? .placeholder : nil)))
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
-        let entry = Entry(date: .now, snap: Snapshot.read())
+        let now = Date.now
+        let snap = Snapshot.read()
+        // One entry now and one at each midnight through the last card day, so
+        // a day that passes leaves the widget even if the app is not opened.
+        var entries = [Entry(date: now, snap: snap?.asOf(now))]
+        let cal = Calendar.current
+        if let last = snap?.cardDays?.map(\.date).max() {
+            var midnight = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: now))!
+            while midnight <= cal.date(byAdding: .day, value: 1, to: last)!, entries.count < 64 {
+                entries.append(Entry(date: midnight, snap: snap?.asOf(midnight)))
+                midnight = cal.date(byAdding: .day, value: 1, to: midnight)!
+            }
+        }
         // The app reloads the timeline on every save; this is the fallback.
-        completion(Timeline(entries: [entry], policy: .after(.now.addingTimeInterval(3600))))
+        completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(3600))))
     }
 }
 
@@ -140,8 +193,8 @@ private struct ActionMark: View {
 
 // MARK: - You have
 
-/// What you have, as Home heads with it, and what is left once the cards
-/// due are paid. The kind is still "SafeToSpend" so widgets already placed
+/// What you have, as Home heads with it, and the cash left once the cards
+/// due are paid (not "You have" less the cards: decision #44). The kind is still "SafeToSpend" so widgets already placed
 /// keep working; Safe to spend itself is gone (decision #36).
 struct SafeToSpendView: View {
     @Environment(\.widgetFamily) private var family
@@ -178,7 +231,7 @@ struct SafeToSpendView: View {
                 }
                 Spacer()
                 if let left = s.leftAfterCards {
-                    Text("\(s.money(left)) left after").font(.caption.weight(.semibold)).foregroundStyle(left < 0 ? red : green)
+                    Text("\(s.money(left)) cash left after").font(.caption.weight(.semibold)).foregroundStyle(left < 0 ? red : green)
                         .minimumScaleFactor(0.7).lineLimit(1)
                 }
             }
@@ -193,8 +246,96 @@ struct SafeToSpendWidget: Widget {
             SafeToSpendView(entry: entry).containerBackground(surface, for: .widget)
         }
         .configurationDisplayName("Mochi · You have")
-        .description("What you have, and what is left once the cards due are paid.")
+        .description("What you have, and the cash left once the cards due are paid.")
         .supportedFamilies([.systemSmall, .accessoryRectangular, .accessoryInline])
+    }
+}
+
+// MARK: - Profit this month
+
+/// Did I make money this month: the net profit Home heads with, and in the
+/// medium size the lines it is made of. The month is named rather than
+/// called "this month": the file is rewritten only when the app saves, and on
+/// the 1st December's figure must still say December.
+struct ProfitView: View {
+    @Environment(\.widgetFamily) private var family
+    let entry: Entry
+
+    var body: some View {
+        Group {
+            // A file from a build before this widget has no profit in it.
+            if let s = entry.snap, let profit = s.profit, let month = s.profitMonth {
+                figures(s, profit: profit, month: month)
+            } else if family == .accessoryInline { Text("Mochi") } else { OpenOnce() }
+        }
+        .widgetURL(URL(string: "mochi://reports"))
+    }
+
+    private func name(_ month: Date) -> String { month.formatted(.dateTime.month(.wide)) }
+
+    @ViewBuilder private func figures(_ s: Snapshot, profit: Int, month: Date) -> some View {
+        switch family {
+        case .accessoryRectangular:
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Mochi · Profit in \(name(month))").font(.caption2).lineLimit(1).minimumScaleFactor(0.8)
+                Text(verbatim: s.signed(profit)).font(.title3.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7)
+                Text("\(s.profitSold ?? 0) sold").font(.caption2)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        case .accessoryInline:
+            Text("Profit \(s.signed(profit))")
+        case .systemMedium:
+            HStack(alignment: .top, spacing: 14) {
+                headline(s, profit: profit, month: month)
+                VStack(alignment: .leading, spacing: 5) {
+                    line("Sales", s.money(s.profitSales ?? 0))
+                    line("Goods", s.money(-(s.profitGoods ?? 0)))
+                    line("Fees and postage", s.money(-(s.profitCosts ?? 0)))
+                    if let refunds = s.profitRefunds, refunds > 0 { line("Refunds", s.money(-refunds)) }
+                    line("Business expenses", s.money(-(s.profitExpenses ?? 0)))
+                }
+                .frame(maxHeight: .infinity, alignment: .center)
+            }
+        default:
+            headline(s, profit: profit, month: month)
+        }
+    }
+
+    private func headline(_ s: Snapshot, profit: Int, month: Date) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Mochi · Profit in \(name(month))").font(.caption.weight(.semibold)).foregroundStyle(quiet)
+                .lineLimit(2)
+            Spacer()
+            Text(verbatim: s.signed(profit)).font(.title.weight(.bold))
+                .foregroundStyle(profit < 0 ? red : profit > 0 ? green : ink)
+                .minimumScaleFactor(0.6).lineLimit(1)
+            Text("\(s.profitSold ?? 0) sold").font(.caption).foregroundStyle(quiet)
+            Spacer()
+            if let last = s.profitLastMonth {
+                Text("Month before \(s.signed(last))").font(.caption).foregroundStyle(quiet)
+                    .minimumScaleFactor(0.7).lineLimit(1)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func line(_ label: LocalizedStringKey, _ value: String) -> some View {
+        HStack {
+            Text(label).font(.caption).foregroundStyle(quiet).lineLimit(1).minimumScaleFactor(0.8)
+            Spacer(minLength: 4)
+            Text(verbatim: value).font(.caption.weight(.semibold)).foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.8)
+        }
+    }
+}
+
+struct ProfitWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "Profit", provider: Provider()) { entry in
+            ProfitView(entry: entry).containerBackground(surface, for: .widget)
+        }
+        .configurationDisplayName("Mochi · Profit this month")
+        .description("What selling made this month, after goods, fees, postage and business expenses.")
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
     }
 }
 
@@ -216,7 +357,11 @@ struct CardsToPayView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Mochi · Cards to pay").font(.caption.weight(.semibold)).foregroundStyle(quiet)
                 Spacer()
-                Text("No card is due before \(dayMonth(entry.snap!.until))").font(.subheadline).foregroundStyle(ink)
+                if entry.snap!.stale == true {
+                    Text("Open Mochi to update").font(.subheadline).foregroundStyle(ink)
+                } else {
+                    Text("No card is due before \(dayMonth(entry.snap!.until))").font(.subheadline).foregroundStyle(ink)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         } else {
@@ -225,8 +370,7 @@ struct CardsToPayView: View {
     }
 
     private func countLine(_ s: Snapshot, last: Date) -> String {
-        s.cardsCount == 1 ? String(localized: "1 card to \(dayMonth(last))")
-                          : String(localized: "\(s.cardsCount) cards to \(dayMonth(last))")
+        String(localized: "\(s.cardsCount) cards to \(dayMonth(last))")
     }
 
     @ViewBuilder private func figures(_ s: Snapshot, days: [Snapshot.CardDayLine], first: Snapshot.CardDayLine) -> some View {
@@ -266,8 +410,8 @@ struct CardsToPayView: View {
                 HStack {
                     Text("Mochi · Cards to pay").font(.caption.weight(.semibold)).foregroundStyle(quiet)
                     Spacer()
-                    Link(destination: URL(string: "mochi://scan")!) { ActionMark(symbol: "doc.text.viewfinder", size: 32) }
-                        .accessibilityLabel(Text("Scan a receipt"))
+                    Link(destination: URL(string: "mochi://scan")!) { ActionMark(symbol: "text.viewfinder", size: 32) }
+                        .accessibilityLabel(Text("Scan receipt"))
                 }
                 HStack(alignment: .top, spacing: 14) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -353,10 +497,10 @@ struct ActionView: View {
 struct ScanWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "Scan", provider: StaticProvider()) { _ in
-            ActionView(symbol: "doc.text.viewfinder", title: "Scan a receipt", line: "Opens Mochi’s camera", url: "mochi://scan")
+            ActionView(symbol: "text.viewfinder", title: "Scan receipt", line: "Opens the receipt camera", url: "mochi://scan")
                 .containerBackground(surface, for: .widget)
         }
-        .configurationDisplayName("Mochi · Scan a receipt")
+        .configurationDisplayName("Mochi · Scan receipt")
         .description("Opens Mochi’s receipt camera.")
         .supportedFamilies([.systemSmall, .accessoryCircular])
     }
@@ -390,7 +534,7 @@ struct ScanControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "com.hoangtuan.mochi.scan") {
             ControlWidgetButton(action: OpenScanIntent()) {
-                Label("Scan receipt", systemImage: "doc.text.viewfinder")
+                Label("Scan receipt", systemImage: "text.viewfinder")
             }
         }
         .displayName("Scan receipt")
@@ -400,7 +544,7 @@ struct ScanControl: ControlWidget {
 
 @available(iOS 18.0, *)
 struct OpenScanIntent: AppIntent {
-    static let title: LocalizedStringResource = "Scan a receipt"
+    static let title: LocalizedStringResource = "Scan receipt"
     static let openAppWhenRun = true
     func perform() async throws -> some IntentResult & OpensIntent {
         .result(opensIntent: OpenURLIntent(URL(string: "mochi://scan")!))
@@ -410,6 +554,7 @@ struct OpenScanIntent: AppIntent {
 @main
 struct MochiWidgetBundle: WidgetBundle {
     var body: some Widget {
+        ProfitWidget()
         SafeToSpendWidget()
         CardsToPayWidget()
         ScanWidget()

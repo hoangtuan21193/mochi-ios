@@ -75,6 +75,13 @@
 			);
 			target = A4000011 /* MochiShare */;
 		};
+		A3000080 /* Exceptions for "Mochi" folder in "MochiWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Localizable.xcstrings,
+			);
+			target = A3000011 /* MochiWidgets */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -82,6 +89,7 @@
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				A4000080 /* Exceptions for "Mochi" folder in "MochiShare" target */,
+				A3000080 /* Exceptions for "Mochi" folder in "MochiWidgets" target */,
 			);
 			path = Mochi;
 			sourceTree = "<group>";

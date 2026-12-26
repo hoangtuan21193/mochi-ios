@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import Mochi
 
-/// Share › Mochi: what the share sheet saved, booked by the app the way Add a
-/// belonging books it — so a thing bought on Mercari is in Transactions on the
+/// Share › Mochi: what the share sheet saved, booked by the app the way Buy
+/// books it — so a thing bought on Mercari is in Transactions on the
 /// card that paid — and never twice.
 struct ShareInboxTests {
     static func day(_ y: Int, _ m: Int, _ d: Int) -> Date {
@@ -84,7 +84,7 @@ struct ShareInboxTests {
         #expect(s.data.transactions?.isEmpty == true)
     }
 
-    @Test func theSnapshotRemembersEachShopsAccountAndPurpose() {
+    @Test func theSnapshotRemembersEachShopsAccount() {
         let s = store()
         s.receive(entry(.sell))
         var other = entry(.use)
@@ -96,9 +96,26 @@ struct ShareInboxTests {
         let snap = Store.shareSnapshot(of: s.data)
         #expect(snap.accounts == ["Bank", "Rakuten card"])
         #expect(snap.lastAccount["Mercari"] == "Rakuten card" && snap.lastAccount["MapCamera"] == "Bank")
-        #expect(snap.resellShops == ["Mercari"])
+        // One person's book: nothing to say about whose an account is.
+        #expect(snap.people == nil)
         #expect(snap.shops.contains("Rakuma") && snap.shops.contains("MapCamera"))
         #expect(snap.links["https://jp.mercari.com/item/m42404194676"]?.name == "SONY α7III ILCE-7M3 ボディ")
         #expect(snap.lookUpListings && snap.currency == "¥")
+    }
+
+    @Test func theSnapshotSaysWhoseEachAccountIs() {
+        let s = store()
+        s.data.owners.append(Owner(id: "linh", name: "Linh"))
+        s.data.cards.append(CreditCard(name: "JCB", dueDay: 10, debt: 0, ownerID: "linh"))
+        let people = Store.shareSnapshot(of: s.data).people
+        #expect(people?.count == 2)
+        #expect(people?.last == .init(name: "Linh", accounts: ["JCB"]))
+    }
+
+    /// The sheet can open before the app has written a new snapshot.
+    @Test func aSnapshotFromBeforeStillOpens() throws {
+        let old = #"{"accounts":["Bank"],"lastAccount":{},"resellShops":["Mercari"],"shops":[],"links":{},"lookUpListings":true,"currency":"¥"}"#
+        let snap = try JSONDecoder().decode(ShareSnapshot.self, from: Data(old.utf8))
+        #expect(snap.accounts == ["Bank"] && snap.people == nil)
     }
 }

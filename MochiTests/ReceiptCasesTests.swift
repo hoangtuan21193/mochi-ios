@@ -85,6 +85,19 @@ struct ReceiptCasesTests {
         #expect(ReceiptParser.parse(["カフェ", "合計 ¥500"], calendar: cal).address == nil)
     }
 
+    @Test func theAddressIsNeverABoughtLine() {
+        // The block number at the end of the address reads like ¥1; taken as a
+        // line it made the lines add to 729 against a total of 728.
+        let d = ReceiptParser.parse([
+            "LAWSON", "ローソン 西新宿一丁目店", "東京都新宿区西新宿1-1- 1", "新宿ビル 1F 2-3-4", "電話:03-0000-0000",
+            "2026年12月20日(日) 12:10", "おにぎり 鮭 ¥180", "からあげクン ¥238", "緑茶 ¥310", "合計 ¥728", "お預り ¥1,000", "お釣 ¥272",
+        ], calendar: cal)
+        #expect(d.total == 728)
+        #expect(d.lines.map(\.price) == [180, 238, 310])
+        #expect(d.totalMatchesLines)
+        #expect(!ReceiptParser.isAddress("値引 -100"), "a discount's minus has no number before it")
+    }
+
     @Test func onlyTheBottomOfAConvenienceReceipt() {
         // Held too close: the shop, the address and the date are above the picture.
         let d = ReceiptParser.parse(["からあげ ¥540", "小計 ¥1,280", "(内消費税等 8% ¥94)", "合計 ¥1,280", "クレジット VISA ****1234"], calendar: cal)

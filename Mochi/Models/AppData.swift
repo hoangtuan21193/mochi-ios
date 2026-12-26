@@ -85,6 +85,12 @@ struct AppData: Codable {
     /// import tells a group left out from one that was empty. nil (a book on
     /// disk, or a file exported before groups) is everything.
     var exportedGroups: [String]? = nil
+    /// Whether a new sale is followed step by step: to ship, shipped, waiting
+    /// for money, done. nil is off: recording it is all there is to do.
+    var tracksOrders: Bool? = nil
+    /// Set once this book has been opened by a build for sellers, after a
+    /// copy of it as it was had been kept.
+    var sellerBook: Bool? = nil
 }
 
 extension AppData {
@@ -94,7 +100,7 @@ extension AppData {
         case defaultTransferFee, defaultShippingFee, recurring, snapshots, safetyBuffer, horizon, schemaVersion
         case transactions, spendingCategories, ledgerStart, postedThrough, budgets, goals, rules, investments
         case rates, ratesFetched, lookUpRates, lookUpPrices, holdingSources, household, notifications, lastCheckin, lookUpPlaceNames, targetProfit
-        case exportedGroups, lookUpListings
+        case exportedGroups, lookUpListings, tracksOrders, sellerBook
     }
 
     /// Reads any book ever written. Every key is optional here: a field added in
@@ -145,6 +151,8 @@ extension AppData {
         targetProfit = try c.decodeIfPresent(Int.self, forKey: .targetProfit)
         exportedGroups = try c.decodeIfPresent([String].self, forKey: .exportedGroups)
         lookUpListings = try c.decodeIfPresent(Bool.self, forKey: .lookUpListings)
+        tracksOrders = try c.decodeIfPresent(Bool.self, forKey: .tracksOrders)
+        sellerBook = try c.decodeIfPresent(Bool.self, forKey: .sellerBook)
     }
 }
 

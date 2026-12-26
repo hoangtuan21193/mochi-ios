@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Categories live here, opened from the Inventory header — not in Settings,
+/// Categories live here, opened from the Stock menu — not in Settings,
 /// because a category describes an item.
 struct CategoryManagerView: View {
     @Environment(Store.self) private var store
@@ -17,11 +17,11 @@ struct CategoryManagerView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    HelpText("Each category carries its own attribute checklist. Tap to edit.")
+                    HelpText("Each category asks its own questions about the things in it (shutter count, battery health).")
                         .padding(.horizontal, 2)
                     Card(padding: .list) {
                         if store.data.categories.isEmpty {
-                            Text("No categories yet. The + above adds one.")
+                            Text("No categories yet.")
                                 .font(Organic.value).foregroundStyle(Organic.n600)
                                 .padding(.vertical, 8)
                         }
@@ -42,7 +42,7 @@ struct CategoryManagerView: View {
                             }
                         }
                     }
-            if !store.looseCategoryNames.isEmpty { looseCategories }
+                    if !store.looseCategoryNames.isEmpty { looseCategories }
                 }
                 .padding(16)
                 .readableWidth()
@@ -65,8 +65,8 @@ struct CategoryManagerView: View {
     /// Labels items carry that are not categories — usually left by an import.
     private var looseCategories: some View {
         Card {
-            Text("Used by items, not categories yet").font(Organic.rowValue)
-            HelpText("Add one to give it an attribute checklist.")
+            Text("Names on items, with no questions yet").font(Organic.rowValue)
+            HelpText("Add one to give it its own questions.")
                 .padding(.bottom, 6)
             ForEach(store.looseCategoryNames, id: \.self) { name in
                 HStack {
@@ -94,14 +94,20 @@ struct CategoryEditorView: View {
     @State private var specs: [AttributeSpec] = []
     /// Options are typed as one string separated by "|".
     @State private var optionText: [String: String] = [:]
+    @State private var confirmingDelete = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     FormField("Category name", text: $name)
+                    if store.isCategoryNameTaken(name, except: category?.id) {
+                        HelpText("\(name.trimmingCharacters(in: .whitespaces)) is already a category. Its items would be mixed with this one’s.", tone: .warning)
+                    } else if let category, name != category.name, !name.trimmingCharacters(in: .whitespaces).isEmpty {
+                        HelpText("Items in \(category.name) move to \(name.trimmingCharacters(in: .whitespaces)) with it.")
+                    }
 
-                    SectionHeader(title: "Attributes",
+                    SectionHeader(title: "Details",
                                   subtitle: "What this category asks about every item in it") {
                         specs.append(AttributeSpec(name: "", kind: .bool))
                     }
@@ -110,8 +116,8 @@ struct CategoryEditorView: View {
                             // × sits with the name, not after the kind chips: four
                             // chips plus a button broke "Options" in half on a phone.
                             HStack(spacing: 8) {
-                                FormField("Attribute name", text: $spec.name)
-                                RemoveButton { specs.removeAll { $0.id == spec.id } }
+                                FormField("Detail name", text: $spec.name)
+                                RemoveButton(label: String(localized: "Remove \(spec.name)")) { specs.removeAll { $0.id == spec.id } }
                             }
                             ChipPicker(options: AttributeKind.allCases.map(\.rawValue),
                                        selection: spec.kind.rawValue,
@@ -122,9 +128,10 @@ struct CategoryEditorView: View {
                             if spec.kind == .number {
                                 FormField("Unit (shots, %, cycles) — optional",
                                           text: Binding(get: { spec.unit }, set: { spec.unit = $0 }))
+                                    .padding(.top, 6)
                             }
                             if spec.kind == .options {
-                                FormField("Options, separated by |",
+                                FormField("Options, separated by a | (vertical bar)",
                                           text: Binding(get: { optionText[spec.id] ?? spec.options.joined(separator: " | ") },
                                                         set: { optionText[spec.id] = $0 }))
                                     .padding(.top, 6)
@@ -133,12 +140,10 @@ struct CategoryEditorView: View {
                     }
 
                     PrimaryButton(title: "Save") { save() }
-            if let category {
-                DeleteButton(title: "Delete category") {
-                    store.deleteCategory(category); dismiss()
-                }
-                .padding(.top, 4)
-            }
+                    if category != nil {
+                        DeleteButton(title: "Delete category") { confirmingDelete = true }
+                            .padding(.top, 4)
+                    }
                 }
                 .padding(16)
                 .readableWidth()
@@ -150,6 +155,17 @@ struct CategoryEditorView: View {
         }
         .onAppear {
             if let category { name = category.name; specs = category.attributes }
+        }
+        .alert("Delete \(category?.name ?? "")?", isPresented: $confirmingDelete) {
+            Button("Delete", role: .destructive) {
+                if let category { store.deleteCategory(category) }
+                dismiss()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            let n = category.map { store.itemsUsing(category: $0.name) } ?? 0
+            Text(n > 0 ? "\(n) items lose this category and its checklist. This cannot be undone."
+                       : "No item uses it. This cannot be undone.")
         }
     }
 
@@ -171,13 +187,9 @@ struct CategoryEditorView: View {
             cleaned[i].options = raw.split(separator: "|").map { $0.trimmingCharacters(in: .whitespaces) }
                 .filter { !$0.isEmpty }
         }
-        guard !name.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-        if let category, let ix = store.data.categories.firstIndex(where: { $0.id == category.id }) {
-            store.data.categories[ix] = Category(id: category.id, name: name, attributes: cleaned)
-        } else {
-            store.data.categories.append(Category(name: name, attributes: cleaned))
-        }
-        store.save()
+        guard !name.trimmingCharacters(in: .whitespaces).isEmpty,
+              store.saveCategory(Category(id: category?.id ?? UUID().uuidString, name: name, attributes: cleaned))
+        else { return }
         dismiss()
     }
 }

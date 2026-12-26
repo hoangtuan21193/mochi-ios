@@ -2,8 +2,7 @@ import Foundation
 import Testing
 @testable import Mochi
 
-/// The Profit screen: a year's selling month by month, with points, and the
-/// trades that made and lost the most.
+/// Reports: a year's selling month by month.
 struct ProfitByMonthTests {
     let day = PointsProfitTests.day
 
@@ -30,24 +29,13 @@ struct ProfitByMonthTests {
     }
 
     @Test func aYearIsTwelveMonthsWithEmptyOnesAtZero() {
-        let months = Finance.profitByMonth(book(), year: 2026)
+        let months = Finance.businessByMonth(book(), year: 2026)
         #expect(months.count == 12)
-        #expect(months[2] == .init(month: 3, result: .init(cash: 10_000, points: 6_000), sold: 2))
-        #expect(months[6].result.total == 5_000)
-        #expect(months[0].result.total == 0 && months[0].sold == 0)
-        // The months add up to the year.
-        #expect(months.reduce(0) { $0 + $1.result.total } == Finance.profitWithPoints(book(), for: .year(2026)).total)
-    }
-
-    @Test func theBestAndWorstOfAYearLeaveOtherYearsAndUnsoldThingsOut() {
-        let e = Finance.extremeTrades(book(), year: 2026)
-        #expect(e.best.map(\.item.name) == ["Lens", "Flash"])
-        #expect(e.worst.map(\.item.name) == ["Body"])
-        #expect(e.worst[0].result == .init(cash: -10_000, points: 4_000))
-    }
-
-    @Test func theYearsOfferedAreTheOnesSomethingSoldInAndThisOne() {
-        #expect(Finance.saleYears(book(), today: day(2027, 2, 1)) == [2025, 2026, 2027])
-        #expect(Finance.saleYears(AppData(), today: day(2026, 10, 1)) == [2026])
+        #expect(months[2].result.profit == 10_000 && months[2].result.points == 6_000 && months[2].result.sold == 2)
+        #expect(months[6].result.profit == 5_000)
+        #expect(months[0].result == .init())
+        // The months add up to the year, and New Year's Eve is last year's.
+        #expect(months.reduce(0) { $0 + $1.result.profit } == Finance.businessResult(book(), for: .year(2026)).profit)
+        #expect(Finance.businessByMonth(book(), year: 2025)[11].result.profit == 4_000)
     }
 }

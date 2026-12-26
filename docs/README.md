@@ -23,7 +23,7 @@ Mỗi file đọc hết trong 5 phút. Template trong `templates/` sửa thoải
 docs/
   README.md             mục lục (file này)
   sdlc.md               quy trình phát triển AI-native: phase, gate, Definition of Done
-  product.md            vấn đề, người dùng, goals / non-goals, 5 màn hình, thuật ngữ
+  product.md            vấn đề, người dùng, goals / non-goals, 4 tab, thuật ngữ
   architecture.md       Models → Finance → Store → Views, lưu trữ, backup, tương thích
   finance-engine.md     mọi công thức: 4 con số, chu kỳ thẻ, trả góp, điểm, snapshot
   testing.md            chiến lược test, lệnh build/test, checklist kiểm tay

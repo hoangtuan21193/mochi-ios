@@ -37,6 +37,18 @@ struct WidgetSnapshot: Codable {
     /// (decision #36). The widget that drew Safe to spend draws these.
     var have: Int? = nil
     var leftAfterCards: Int? = nil
+    /// This month's net profit and the lines it is made of. The month goes
+    /// with them, so a file left over into the next one is not misread.
+    var profitMonth: Date? = nil
+    var profit: Int? = nil
+    var profitSold: Int? = nil
+    var profitSales: Int? = nil
+    var profitGoods: Int? = nil
+    var profitCosts: Int? = nil
+    var profitRefunds: Int? = nil
+    var profitExpenses: Int? = nil
+    /// nil when nothing sold last month: there is nothing to compare with.
+    var profitLastMonth: Int? = nil
 
     struct CardDayLine: Codable {
         var date: Date
@@ -60,13 +72,23 @@ extension Store {
         snap.horizonIsCards = horizon == .cards
         snap.have = holdings.total
         snap.leftAfterCards = leftAfterCards
+        let made = businessThisMonth, before = businessLastMonth
+        snap.profitMonth = thisMonth.start
+        snap.profit = made.profit
+        snap.profitSold = made.sold
+        snap.profitSales = made.sales
+        snap.profitGoods = made.goods
+        snap.profitCosts = made.feesAndPostage
+        snap.profitRefunds = made.refunds
+        snap.profitExpenses = made.expenses
+        snap.profitLastMonth = before.isEmpty ? nil : before.profit
         // Of the cards due on the soonest day, the one whose account is short:
         // that is the one the widget has something to say about.
         // A short account is short whether or not a move can save it, so the
         // shortfalls decide what is flagged and the moves only add a deadline.
         let moves = cardMoves
         let shorts = cardShortfalls
-        let soonest = cardDebits.filter { Calendar.current.isDate($0.date, inSameDayAs: cardDebits.first?.date ?? .distantPast) }
+        let soonest = cardDebits.filter { Calendar.book.isDate($0.date, inSameDayAs: cardDebits.first?.date ?? .distantPast) }
         let short = soonest.first { c in shorts.contains { $0.account == c.account } }
         if let card = short ?? cardDebits.first {
             let gap = shorts.first { $0.account == card.account && $0.date <= card.date }

@@ -29,6 +29,8 @@ struct WalletTests {
         let mercari = Finance.accountNotes(book(), today: today).first { $0.wallet.name == "Mercari" }!
         #expect(mercari.withdrawBy == AccountForecastTests.day(2026, 10, 21))
         #expect(mercari.forDebit == AccountForecastTests.day(2026, 10, 27))
+        // The row names whose debit it is, not a bare "the 27th".
+        #expect(mercari.forDebitName == "Rakuten Card")
     }
 
     @Test func cardsWithAStatementToPayComeFirstSoonestFirst() {
@@ -44,5 +46,13 @@ struct WalletTests {
         a.installments = [plan]
         let october = Calendar.current.dateInterval(of: .month, for: today)!
         #expect(Finance.installmentDebits(a, in: october) == 26_000)
+    }
+
+    /// Move money starts at the From wallet's own withdrawal fee when it is a
+    /// marketplace balance, and at nothing for any other account.
+    @Test func moveMoneyStartsAtTheSourcesOwnFee() {
+        #expect(TransferSheet.fee(leaving: Wallet(name: "SMBC", balance: 0)) == 0)
+        #expect(TransferSheet.fee(leaving: Wallet(name: "Mercari", balance: 0, payoutTo: "SMBC", payoutFee: 200, payoutDays: 3)) == 200)
+        #expect(TransferSheet.fee(leaving: nil) == 0)
     }
 }
